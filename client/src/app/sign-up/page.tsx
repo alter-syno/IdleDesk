@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { SignUpForm } from "@/Components/Forms/SignUpForm";
 import { getEnv, isCloudinaryConfigured, isGoogleConfigured } from "@/Lib/Config/Env";
+import { buildPageMetadata } from "@/Lib/Seo";
 
-export const metadata: Metadata = {
-  title: "Sign up",
-};
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "Create account",
+    description: "Create an IdleDesk account to track AI coding agent limits and alerts.",
+    path: "/sign-up",
+    noindex: true,
+  });
+}
 
 export default function SignUpPage() {
   const env = getEnv();

@@ -315,7 +315,7 @@ mod tests {
         map.insert("TRUSTED_PROXY_HOPS".into(), "1".into());
         map.insert(
             "EMAIL_LOGO_URL".into(),
-            "https://app.idledesk.dev/Brand/IdleDeskAppIcon512.png".into(),
+            "https://idledesk.vercel.app/brand/idledesk-icon.png".into(),
         );
         Config::from_lookup(|k| map.get(k).cloned()).unwrap()
     }

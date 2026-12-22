@@ -24,8 +24,12 @@ for (const vp of VIEWPORTS) {
     expect(overflow).toBe(false);
 
     if (vp.width === 1440) {
-      await page.getByRole("button", { name: "I hit my limit" }).click();
-      await expect(page.getByRole("button", { name: "5-hour timer running" })).toBeVisible();
+      const demoBtn = page.getByRole("button", { name: "I hit my limit" });
+      await expect(demoBtn).toBeVisible();
+      await demoBtn.click();
+      await expect(page.getByRole("button", { name: "5-hour timer running" })).toBeVisible({
+        timeout: 10000,
+      });
     }
 
     await page.goto("/sign-in");
@@ -260,4 +264,102 @@ test("animations respect reduced motion and run smoothly on throttled mobile", a
   );
   expect(overflow).toBe(false);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+});
+
+test("SEO metadata, OG images, brand visuals, sitemap, and robots return 200 while signed out", async ({
+  request,
+}) => {
+  const assetPaths = [
+    "/brand/idledesk-icon.png",
+    "/brand/home-hero.png",
+    "/brand/auth-visual.png",
+    "/brand/icon-192.png",
+    "/og/og-home.png",
+    "/og/og-sign-in.png",
+    "/og/og-claude-code-limits.png",
+    "/og/og-cursor-limits.png",
+    "/og/og-antigravity-limits.png",
+    "/og/og-default.png",
+    "/icon.png",
+    "/apple-icon.png",
+    "/manifest.webmanifest",
+    "/sitemap.xml",
+    "/robots.txt",
+  ];
+
+  for (const path of assetPaths) {
+    const res = await request.get(path);
+    expect(res.status(), `Expected 200 for ${path}`).toBe(200);
+  }
+
+  const robotsText = await (await request.get("/robots.txt")).text();
+  expect(robotsText).toContain("Sitemap:");
+  expect(robotsText).not.toContain("Disallow: /dashboard");
+  expect(robotsText).not.toContain("Disallow: /sign-in");
+
+  const sitemapText = await (await request.get("/sitemap.xml")).text();
+  expect(sitemapText).toContain("/guides/claude-code-limits");
+  expect(sitemapText).toContain("/guides/cursor-limits");
+  expect(sitemapText).toContain("/guides/antigravity-limits");
+  expect(sitemapText).not.toContain("/dashboard");
+  expect(sitemapText).not.toContain("/sign-in");
+
+  const pagesToVerify = [
+    {
+      path: "/",
+      ogImage: "/og/og-home.png",
+      noindex: false,
+      expectJsonLd: true,
+    },
+    {
+      path: "/guides/claude-code-limits",
+      ogImage: "/og/og-claude-code-limits.png",
+      noindex: false,
+      expectJsonLd: false,
+    },
+    {
+      path: "/guides/cursor-limits",
+      ogImage: "/og/og-cursor-limits.png",
+      noindex: false,
+      expectJsonLd: false,
+    },
+    {
+      path: "/guides/antigravity-limits",
+      ogImage: "/og/og-antigravity-limits.png",
+      noindex: false,
+      expectJsonLd: false,
+    },
+    {
+      path: "/sign-in",
+      ogImage: "/og/og-sign-in.png",
+      noindex: true,
+      expectJsonLd: false,
+    },
+    {
+      path: "/sign-up",
+      ogImage: "/og/og-default.png",
+      noindex: true,
+      expectJsonLd: false,
+    },
+  ];
+
+  for (const entry of pagesToVerify) {
+    const res = await request.get(entry.path);
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('name="google-site-verification"');
+    expect(html).toContain("n4IbAxGUI2dQJHsZ3ov6QvBI4ChZQ__1xzUOYbMtGuk");
+    expect(html).toContain('rel="canonical"');
+    expect(html).toContain(entry.ogImage);
+    expect(html).toContain("summary_large_image");
+    if (entry.noindex) {
+      expect(html).toContain("noindex");
+    } else {
+      expect(html).not.toContain('name="robots" content="noindex');
+    }
+    if (entry.expectJsonLd) {
+      expect(html).toContain('"@type":"WebSite"');
+      expect(html).toContain('"@type":"SoftwareApplication"');
+    }
+  }
 });

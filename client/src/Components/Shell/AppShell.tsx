@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -168,17 +169,16 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
               className="rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {isCollapsed ? (
-                <img src="/Brand/IdleDeskMark.svg" alt="Workspace" className="size-6 dark:hidden" />
+                <Image
+                  src="/brand/idledesk-icon.png"
+                  alt="Workspace"
+                  width={24}
+                  height={24}
+                  className="size-6 rounded-[6px]"
+                />
               ) : (
                 <BrandMark />
               )}
-              {isCollapsed ? (
-                <img
-                  src="/Brand/IdleDeskAppIcon.svg"
-                  alt="Workspace"
-                  className="hidden size-6 dark:block"
-                />
-              ) : null}
             </Link>
 
             {!isMobileDrawer && !isCollapsed ? (

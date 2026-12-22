@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AgentDetailView } from "@/Components/Agents/AgentDetailView";
+import { buildPageMetadata } from "@/Lib/Seo";
 
-export const metadata: Metadata = {
-  title: "Agent details",
-};
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "Agent details",
+    description: "Inspect and update agent limit reset windows and alerts.",
+    path: "/dashboard",
+    noindex: true,
+  });
+}
 
 export default async function AgentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

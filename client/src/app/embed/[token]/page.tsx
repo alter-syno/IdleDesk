@@ -1,8 +1,19 @@
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { EmbedLiveWidget } from "@/Components/Embeds/EmbedLiveWidget";
 import { getAgentApi } from "@/Lib/Api/Client";
 import { getPublicEnv } from "@/Lib/Config/Public";
+import { buildPageMetadata } from "@/Lib/Seo";
+
+export function generateMetadata(): Metadata {
+  return buildPageMetadata({
+    title: "Embedded timer widget",
+    description: "Live AI coding agent limit countdown widget.",
+    path: "/embeds",
+    noindex: true,
+  });
+}
 
 async function loadWidgetData(token: string) {
   let items: Awaited<ReturnType<ReturnType<typeof getAgentApi>["getPublicWidget"]>>["items"] = [];

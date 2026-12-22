@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Schibsted_Grotesk } from "next/font/google";
 import { AppProviders } from "@/Components/Providers/AppProviders";
 import { getPublicEnv } from "@/Lib/Config/Public";
+import { OG_IMAGES } from "@/Lib/Seo";
 import "./globals.css";
 
 const schibstedGrotesk = Schibsted_Grotesk({
@@ -11,16 +12,45 @@ const schibstedGrotesk = Schibsted_Grotesk({
 });
 
 export function generateMetadata(): Metadata {
-  const { NEXT_PUBLIC_APP_NAME } = getPublicEnv();
+  const { NEXT_PUBLIC_APP_NAME, NEXT_PUBLIC_SITE_URL } = getPublicEnv();
+  const defaultTitle = `${NEXT_PUBLIC_APP_NAME} — AI Coding Agent Limit Tracker`;
+  const defaultDescription =
+    "Track 5-hour windows and weekly quotas for Claude Code, Cursor, Codex, and Antigravity with live countdowns and alerts.";
+
   return {
+    metadataBase: new URL(NEXT_PUBLIC_SITE_URL),
     title: {
-      default: NEXT_PUBLIC_APP_NAME,
+      default: defaultTitle,
       template: `%s | ${NEXT_PUBLIC_APP_NAME}`,
     },
-    description: "Track AI coding agent limit resets and receive alerts.",
+    description: defaultDescription,
+    verification: {
+      google: "n4IbAxGUI2dQJHsZ3ov6QvBI4ChZQ__1xzUOYbMtGuk",
+    },
     icons: {
-      icon: "/Brand/IdleDeskAppIcon.svg",
-      apple: "/Brand/IdleDeskAppIcon512.png",
+      icon: "/icon.png",
+      apple: "/apple-icon.png",
+    },
+    openGraph: {
+      title: defaultTitle,
+      description: defaultDescription,
+      url: NEXT_PUBLIC_SITE_URL,
+      siteName: NEXT_PUBLIC_APP_NAME,
+      type: "website",
+      images: [
+        {
+          url: OG_IMAGES.default,
+          width: 1200,
+          height: 630,
+          alt: defaultTitle,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: defaultTitle,
+      description: defaultDescription,
+      images: [OG_IMAGES.default],
     },
   };
 }

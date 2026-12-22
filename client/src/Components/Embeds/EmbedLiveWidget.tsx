@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { formatCountdown, formatLimitTypeLabel } from "@/Lib/Limits/Format";
@@ -56,10 +57,12 @@ export function EmbedLiveWidget({
           }`}
         >
           <div className="flex items-center gap-2">
-            <img
-              src={isDark ? "/Brand/IdleDeskAppIcon.svg" : "/Brand/IdleDeskMark.svg"}
+            <Image
+              src="/brand/idledesk-icon.png"
               alt={appName}
-              className="size-4"
+              width={16}
+              height={16}
+              className="size-4 rounded-[4px]"
             />
             <span className="text-xs font-semibold">{appName}</span>
           </div>
