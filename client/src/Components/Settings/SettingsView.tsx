@@ -17,6 +17,31 @@ import { Switch } from "@/Components/Ui/Switch";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import type { Preferences } from "@/Types/Contract";
 
+const PRESET_TIMEZONES = [
+  "UTC",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "Asia/Tokyo",
+  "Asia/Seoul",
+  "Asia/Singapore",
+  "Asia/Manila",
+  "Asia/Kolkata",
+  "Australia/Sydney",
+];
+
+function getTimezoneOptions(): string[] {
+  try {
+    const supported = Intl.supportedValuesOf("timeZone");
+    if (supported.length > 0) return supported;
+  } catch {}
+  return PRESET_TIMEZONES;
+}
+
 interface ProfileState {
   email: string;
   username: string;
@@ -55,7 +80,11 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   const [deleteReauthOpen, setDeleteReauthOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [pendingUpdate, setPendingUpdate] = useState<"profile" | "prefs" | "password" | null>(null);
+  const [customTimezoneMode, setCustomTimezoneMode] = useState(false);
   const [reauthPassword, setReauthPassword] = useState<string | undefined>(undefined);
+  const timezoneOptions = getTimezoneOptions();
+  const isPresetTimezone = timezoneOptions.includes(prefs.timezone);
+  const showCustomTimezoneInput = customTimezoneMode || !isPresetTimezone;
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -279,14 +308,37 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
       >
         <h2 className="text-base font-semibold">Timezone & Alerts</h2>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="settings-timezone">Timezone (IANA)</Label>
-          <Input
-            id="settings-timezone"
-            value={prefs.timezone}
-            onChange={(e) => setPrefs((prev) => ({ ...prev, timezone: e.target.value }))}
-            required
-          />
+        <div className="space-y-2">
+          <Label htmlFor="settings-timezone-select">Timezone (IANA)</Label>
+          <select
+            id="settings-timezone-select"
+            value={showCustomTimezoneInput ? "__custom__" : prefs.timezone}
+            onChange={(e) => {
+              if (e.target.value === "__custom__") {
+                setCustomTimezoneMode(true);
+              } else {
+                setCustomTimezoneMode(false);
+                setPrefs((prev) => ({ ...prev, timezone: e.target.value }));
+              }
+            }}
+            className="flex h-9 w-full rounded-[8px] border border-input bg-background px-3 py-1 text-[14px] text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
+          >
+            {timezoneOptions.map((tz) => (
+              <option key={tz} value={tz}>
+                {tz}
+              </option>
+            ))}
+            <option value="__custom__">Custom timezone...</option>
+          </select>
+          {showCustomTimezoneInput ? (
+            <Input
+              id="settings-timezone"
+              value={prefs.timezone}
+              onChange={(e) => setPrefs((prev) => ({ ...prev, timezone: e.target.value }))}
+              placeholder="e.g. America/Argentina/Buenos_Aires"
+              required
+            />
+          ) : null}
         </div>
 
         <div className="flex items-center justify-between py-1">

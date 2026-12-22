@@ -538,6 +538,14 @@ export class MockAgentApi implements AgentApi {
     await persistUserStore(userId, store);
   }
 
+  async clearNotifications(userId: string): Promise<void> {
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      store.notifications = [];
+      await persistUserStore(userId, store);
+    });
+  }
+
   async getPreferences(userId: string): Promise<Preferences> {
     const store = await loadUserStore(userId);
     return structuredClone(store.preferences);

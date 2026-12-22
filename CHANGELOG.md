@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.4] - 2026-12-23
+### Fixed
+- Fixed overlapping limit bars/text in `ResetRail` when an agent has multiple limits in the same view mode (e.g. Antigravity Gemini models + Claude & GPT models) by rendering one track row per limit.
+- Disabled dragging, selection, right-click saving, and direct image clicks across all `<img>` elements via `globals.css`.
+
+### Changed
+- Added Yes/No confirmation (`ConfirmDialog`) before deleting an agent on the Dashboard.
+- Replaced the plain timezone text field in Settings with a dropdown of IANA timezones plus a **Custom timezone...** option that reveals a text input.
+- Converted the header notification bell into a social-style dropdown overlay (capped at 5 items with click-to-open `/notifications`, **Read more** link, and **Clear** action), and added **Clear notifications** (`DELETE /api/notifications`, persisted in database) to both the overlay and `/notifications` page with Yes/No confirmation.
+
 ## [1.0.3] - 2026-12-23
 ### Fixed
 - Centered the moon/sun icons inside `ThemeSwitch` on both mobile and desktop (`inline-grid grid-cols-2` with exact `3px` padding and `24px` thumb offset).

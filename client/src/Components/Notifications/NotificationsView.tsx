@@ -1,9 +1,10 @@
 "use client";
 
-import { Bell, Check } from "lucide-react";
+import { Bell, Check, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import {
   AnimatedList,
   AnimatedListItem,
@@ -21,6 +22,8 @@ export function NotificationsView() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   async function load(cursor?: string) {
     try {
@@ -78,6 +81,24 @@ export function NotificationsView() {
     }
   }
 
+  async function handleClearAll() {
+    if (clearing) return;
+    setClearing(true);
+    try {
+      const res = await apiFetch("/api/notifications", { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not clear notifications");
+      setItems([]);
+      setNextCursor(null);
+      setClearConfirmOpen(false);
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-cleared"));
+      toast.success("Notifications cleared");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to clear notifications");
+    } finally {
+      setClearing(false);
+    }
+  }
+
   if (loading) {
     return (
       <SkeletonCrossfade loading={loading} skeleton={<NotificationsSkeleton />}>
@@ -88,9 +109,24 @@ export function NotificationsView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
-        <p className="text-sm text-muted-foreground">In-app reset reminders and status updates.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
+          <p className="text-sm text-muted-foreground">
+            In-app reset reminders and status updates.
+          </p>
+        </div>
+        {items.length > 0 ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setClearConfirmOpen(true)}
+          >
+            <Trash2 className="size-3.5" />
+            Clear notifications
+          </Button>
+        ) : null}
       </div>
 
       {items.length === 0 ? (
@@ -171,6 +207,20 @@ export function NotificationsView() {
           </Button>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        title="Clear all notifications?"
+        description="This permanently deletes all notifications from your account."
+        confirmLabel="Yes, clear"
+        cancelLabel="No"
+        destructive
+        loading={clearing}
+        onConfirm={handleClearAll}
+        onOpenChange={(open) => {
+          if (!open && !clearing) setClearConfirmOpen(false);
+        }}
+      />
     </div>
   );
 }

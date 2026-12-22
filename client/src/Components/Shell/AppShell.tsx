@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Settings,
+  Trash2,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -31,8 +32,9 @@ import { UserAvatar } from "@/Components/Shell/UserAvatar";
 import { Button } from "@/Components/Ui/Button";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch, subscribeColdStart } from "@/Lib/Api/BrowserFetch";
+import { POPOVER_VARIANTS } from "@/Lib/Motion";
 import { cn } from "@/Lib/Utils";
-import type { NotificationsPage } from "@/Types/Contract";
+import type { Notification, NotificationsPage } from "@/Types/Contract";
 
 interface AppShellProps {
   user: {
@@ -87,8 +89,14 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifItems, setNotifItems] = useState<Notification[]>([]);
+  const [hasMoreNotifs, setHasMoreNotifs] = useState(false);
+  const [clearNotifsOpen, setClearNotifsOpen] = useState(false);
+  const [clearingNotifs, setClearingNotifs] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [waking, setWaking] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
   const seenNotifIds = useRef<Set<string>>(new Set());
   const initializedPolling = useRef(false);
 
@@ -123,6 +131,8 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
         const data = (await res.json()) as NotificationsPage;
         const unread = data.items.filter((item) => !item.readAt);
         setUnreadCount(unread.length);
+        setNotifItems(data.items);
+        setHasMoreNotifs(Boolean(data.nextCursor) || data.items.length > 5);
 
         if (!initializedPolling.current) {
           for (const item of data.items) {
@@ -143,11 +153,72 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
 
     pollNotifications();
     const interval = setInterval(pollNotifications, 60_000);
+    const onCleared = () => {
+      setNotifItems([]);
+      setHasMoreNotifs(false);
+      setUnreadCount(0);
+    };
+    window.addEventListener("idledesk:notifications-cleared", onCleared);
     return () => {
       active = false;
       clearInterval(interval);
+      window.removeEventListener("idledesk:notifications-cleared", onCleared);
     };
-  }, [pathname]);
+  }, []);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNotifOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [notifOpen]);
+
+  async function handleNotifItemClick(item: Notification) {
+    setNotifOpen(false);
+    if (!item.readAt) {
+      try {
+        await apiFetch(`/api/notifications/${encodeURIComponent(item.id)}/read`, {
+          method: "POST",
+        });
+        setNotifItems((prev) =>
+          prev.map((n) => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n))
+        );
+        setUnreadCount((c) => Math.max(0, c - 1));
+      } catch {}
+    }
+    router.push("/notifications");
+  }
+
+  async function handleClearHeaderNotifications() {
+    if (clearingNotifs) return;
+    setClearingNotifs(true);
+    try {
+      const res = await apiFetch("/api/notifications", { method: "DELETE" });
+      if (!res.ok) throw new Error("Could not clear notifications");
+      setNotifItems([]);
+      setHasMoreNotifs(false);
+      setUnreadCount(0);
+      setClearNotifsOpen(false);
+      setNotifOpen(false);
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-cleared"));
+      toast.success("Notifications cleared");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to clear notifications");
+    } finally {
+      setClearingNotifs(false);
+    }
+  }
 
   async function handleConfirmSignOut() {
     setLoggingOut(true);
@@ -387,18 +458,96 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 </span>
               </Tooltip>
             ) : null}
-            <Tooltip content="View notifications" side="bottom">
-              <Link
-                href="/notifications"
-                aria-label="Notifications"
-                className="relative inline-flex size-8 items-center justify-center rounded-[12px] text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <Bell className="size-4" />
-                {unreadCount > 0 ? (
-                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+            <div ref={notifRef} className="relative">
+              <Tooltip content="Notifications" side="bottom">
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  aria-expanded={notifOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  className="relative inline-flex size-8 items-center justify-center rounded-[12px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Bell className="size-4" />
+                  {unreadCount > 0 ? (
+                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                  ) : null}
+                </button>
+              </Tooltip>
+
+              <AnimatePresence>
+                {notifOpen ? (
+                  <motion.div
+                    role="menu"
+                    aria-label="Notifications menu"
+                    variants={POPOVER_VARIANTS}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="fixed top-13 right-3 left-3 z-50 overflow-hidden rounded-[16px] border border-border bg-popover text-popover-foreground shadow-lg sm:absolute sm:top-10 sm:right-0 sm:left-auto sm:w-80"
+                  >
+                    <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
+                      <span className="text-[14px] font-semibold">Notifications</span>
+                      {notifItems.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setClearNotifsOpen(true)}
+                          className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        >
+                          <Trash2 className="size-3" />
+                          Clear
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {notifItems.length === 0 ? (
+                      <div className="px-4 py-6 text-center text-[13px] text-muted-foreground">
+                        No notifications yet.
+                      </div>
+                    ) : (
+                      <div className="max-h-72 divide-y divide-border overflow-y-auto">
+                        {notifItems.slice(0, 5).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleNotifItemClick(item)}
+                            className={cn(
+                              "flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-secondary/70",
+                              !item.readAt ? "bg-accent/35" : ""
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "mt-1.5 size-2 shrink-0 rounded-full",
+                                item.readAt ? "bg-transparent" : "bg-primary"
+                              )}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="line-clamp-2 text-[13px] text-foreground">
+                                {item.message}
+                              </p>
+                              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                                {new Date(item.createdAt).toLocaleString()}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="border-t border-border px-3.5 py-2">
+                      <Link
+                        href="/notifications"
+                        onClick={() => setNotifOpen(false)}
+                        className="block w-full rounded-[8px] py-1 text-center text-[13px] font-medium text-primary transition-colors hover:bg-secondary"
+                      >
+                        {hasMoreNotifs ? "Read more" : "View all notifications"}
+                      </Link>
+                    </div>
+                  </motion.div>
                 ) : null}
-              </Link>
-            </Tooltip>
+              </AnimatePresence>
+            </div>
             <ThemeSwitch />
             <Tooltip content="Account settings" side="bottom">
               <Link
@@ -427,6 +576,20 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
         loading={loggingOut}
         onConfirm={handleConfirmSignOut}
         onOpenChange={setLogoutConfirmOpen}
+      />
+
+      <ConfirmDialog
+        open={clearNotifsOpen}
+        title="Clear all notifications?"
+        description="This permanently deletes all notifications from your account."
+        confirmLabel="Yes, clear"
+        cancelLabel="No"
+        destructive
+        loading={clearingNotifs}
+        onConfirm={handleClearHeaderNotifications}
+        onOpenChange={(open) => {
+          if (!open && !clearingNotifs) setClearNotifsOpen(false);
+        }}
       />
 
       {!user.profileCompleted ? (

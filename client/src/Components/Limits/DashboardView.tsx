@@ -68,6 +68,8 @@ export function DashboardView() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [startTarget, setStartTarget] = useState<FlattenedLimit | null>(null);
   const [starting, setStarting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
+  const [deletingAgent, setDeletingAgent] = useState(false);
   const [togglingLimitId, setTogglingLimitId] = useState<string | null>(null);
 
   async function loadData() {
@@ -243,35 +245,22 @@ export function DashboardView() {
     }
   }
 
-  async function handleDeleteWithUndo(agent: Agent) {
-    const snapshot = agent;
-    setAgents((prev) => prev.filter((item) => item.id !== agent.id));
-
-    let undone = false;
-    const timer = setTimeout(async () => {
-      if (undone) return;
-      try {
-        const res = await apiFetch(`/api/agents/${encodeURIComponent(agent.id)}`, {
-          method: "DELETE",
-        });
-        if (!res.ok) throw new Error("Delete failed");
-      } catch {
-        setAgents((prev) => [snapshot, ...prev]);
-        toast.error(`Could not delete ${snapshot.name}. Restored.`);
-      }
-    }, 5000);
-
-    toast(`${agent.name} deleted`, {
-      action: {
-        label: "Undo",
-        onClick: () => {
-          undone = true;
-          clearTimeout(timer);
-          setAgents((prev) => [snapshot, ...prev]);
-          toast.success(`Restored ${snapshot.name}`);
-        },
-      },
-    });
+  async function handleConfirmDeleteAgent() {
+    if (!deleteTarget || deletingAgent) return;
+    setDeletingAgent(true);
+    try {
+      const res = await apiFetch(`/api/agents/${encodeURIComponent(deleteTarget.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Could not delete agent");
+      setAgents((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      toast.success(`Deleted ${deleteTarget.name}`);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete agent");
+    } finally {
+      setDeletingAgent(false);
+    }
   }
 
   async function handleMarkNotifRead(id: string) {
@@ -512,13 +501,13 @@ export function DashboardView() {
                       </Link>
                     </Tooltip>
 
-                    <Tooltip content={`Delete ${agent.name} (undo available)`}>
+                    <Tooltip content={`Delete ${agent.name}`}>
                       <Button
                         type="button"
                         size="icon-xs"
                         variant="ghost"
                         aria-label={`Delete ${agent.name}`}
-                        onClick={() => handleDeleteWithUndo(agent)}
+                        onClick={() => setDeleteTarget(agent)}
                       >
                         <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
                       </Button>
@@ -584,6 +573,20 @@ export function DashboardView() {
         onConfirm={handleStartConfirm}
         onOpenChange={(open) => {
           if (!open) setStartTarget(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete ${deleteTarget.name}?` : "Delete agent?"}
+        description="This removes the agent and all of its tracked reset timers."
+        confirmLabel="Yes, delete"
+        cancelLabel="No"
+        destructive
+        loading={deletingAgent}
+        onConfirm={handleConfirmDeleteAgent}
+        onOpenChange={(open) => {
+          if (!open && !deletingAgent) setDeleteTarget(null);
         }}
       />
     </div>

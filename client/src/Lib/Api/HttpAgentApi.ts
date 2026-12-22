@@ -194,6 +194,10 @@ export class HttpAgentApi implements AgentApi {
     );
   }
 
+  async clearNotifications(userId: string): Promise<void> {
+    await this.request<void>("DELETE", "/v1/notifications", { userId });
+  }
+
   async getPreferences(userId: string): Promise<Preferences> {
     return this.request<Preferences>("GET", "/v1/preferences", { userId });
   }

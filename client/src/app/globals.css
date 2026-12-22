@@ -121,4 +121,11 @@
   html {
     @apply font-sans;
   }
+  img {
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
 }

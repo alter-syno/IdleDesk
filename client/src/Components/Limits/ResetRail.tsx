@@ -142,8 +142,8 @@ export function ResetRail({
                   return l.status === "READY" || !ms || ms <= nowMs;
                 });
                 return (
-                  <div key={agent.id} className="grid grid-cols-[160px_1fr] items-center gap-3">
-                    <div className="flex min-w-0 items-center gap-2">
+                  <div key={agent.id} className="grid grid-cols-[160px_1fr] items-start gap-3">
+                    <div className="flex min-w-0 items-center gap-2 pt-2">
                       <ResetReadyPulse ready={anyReady}>
                         <AgentLogo
                           name={agent.name}
@@ -155,59 +155,75 @@ export function ResetRail({
                       <span className="truncate text-[14px] font-medium">{agent.name}</span>
                     </div>
 
-                    <div className="relative h-10 rounded-[12px] border border-border bg-secondary/70 overflow-hidden">
-                      <div
-                        aria-hidden="true"
-                        className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
-                      />
-                      <AnimatePresence mode="wait" initial={false}>
-                        {limits.map((limit) => {
-                          const resetMs = limit.nextResetAt
-                            ? new Date(limit.nextResetAt).getTime()
-                            : null;
-                          const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-                          const soon =
-                            !isReady &&
-                            isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
+                    <div className="space-y-1.5">
+                      {limits.map((limit) => {
+                        const resetMs = limit.nextResetAt
+                          ? new Date(limit.nextResetAt).getTime()
+                          : null;
+                        const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
+                        const soon =
+                          !isReady &&
+                          isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
 
-                          if (isReady) {
-                            return (
-                              <motion.button
-                                key={`${limit.id}-ready`}
-                                type="button"
-                                initial={reduced ? false : { opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={reduced ? undefined : { opacity: 0 }}
-                                transition={{ duration: MOTION_DURATION.fast }}
-                                onClick={() => onSelectLimit?.({ agent, limit })}
-                                className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              >
-                                <span className="font-medium text-foreground">
-                                  {limit.scope} · Ready
-                                </span>
-                                <span className="text-ready font-medium">Available now</span>
-                              </motion.button>
-                            );
-                          }
-
-                          const clampedEnd = Math.min(resetMs, windowEndMs);
-                          const widthPct = Math.max(
-                            8,
-                            Math.min(100, ((clampedEnd - nowMs) / spanMs) * 100)
-                          );
-                          const barClass = soon
-                            ? "bg-soon/20 border-r-2 border-soon text-foreground"
-                            : "bg-primary/15 border-r-2 border-primary text-foreground";
-
+                        if (isReady) {
                           return (
+                            <div
+                              key={limit.id}
+                              className="relative h-10 rounded-[12px] border border-border bg-secondary/70 overflow-hidden"
+                            >
+                              <div
+                                aria-hidden="true"
+                                className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
+                              />
+                              <AnimatePresence mode="wait" initial={false}>
+                                <motion.button
+                                  key={`${limit.id}-ready`}
+                                  type="button"
+                                  initial={reduced ? false : { opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={reduced ? undefined : { opacity: 0 }}
+                                  transition={{ duration: MOTION_DURATION.fast }}
+                                  onClick={() => onSelectLimit?.({ agent, limit })}
+                                  className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <span className="truncate font-medium text-foreground">
+                                    {limit.scope} · Ready
+                                  </span>
+                                  <span className="shrink-0 text-ready font-medium">
+                                    Available now
+                                  </span>
+                                </motion.button>
+                              </AnimatePresence>
+                            </div>
+                          );
+                        }
+
+                        const clampedEnd = Math.min(resetMs, windowEndMs);
+                        const widthPct = Math.max(
+                          8,
+                          Math.min(100, ((clampedEnd - nowMs) / spanMs) * 100)
+                        );
+                        const barClass = soon
+                          ? "bg-soon/20 border-r-2 border-soon text-foreground"
+                          : "bg-primary/15 border-r-2 border-primary text-foreground";
+
+                        return (
+                          <div
+                            key={limit.id}
+                            className="relative h-10 rounded-[12px] border border-border bg-secondary/70 overflow-hidden"
+                          >
+                            <div
+                              aria-hidden="true"
+                              className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
+                            />
                             <Tooltip
-                              key={`${limit.id}-cooling`}
                               content={`${agent.name} (${limit.scope}) resets ${formatLocalDateTime(
                                 limit.nextResetAt,
                                 timezone
                               )}`}
                             >
                               <motion.button
+                                key={`${limit.id}-cooling`}
                                 type="button"
                                 onClick={() => onSelectLimit?.({ agent, limit })}
                                 initial={reduced ? false : { scaleX: 0, opacity: 0.7 }}
@@ -233,9 +249,9 @@ export function ResetRail({
                                 </span>
                               </motion.button>
                             </Tooltip>
-                          );
-                        })}
-                      </AnimatePresence>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 );
