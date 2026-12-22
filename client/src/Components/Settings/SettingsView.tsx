@@ -1,5 +1,6 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,10 +11,12 @@ import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
 import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
+import { ComboboxSelect } from "@/Components/Ui/ComboboxSelect";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
 import { SettingsSkeleton } from "@/Components/Ui/PageSkeletons";
 import { Switch } from "@/Components/Ui/Switch";
+import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import type { Preferences } from "@/Types/Contract";
 
@@ -252,11 +255,21 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         onSubmit={handleSaveProfile}
         className="rounded-lg border border-border bg-card p-5 space-y-4"
       >
-        <h2 className="text-base font-semibold">Profile & Picture</h2>
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold">Profile & Picture</h2>
+          <p className="text-xs text-muted-foreground">
+            Your name, username, and avatar appear in the sidebar, header, and alert emails.
+          </p>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="settings-name">Display name</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="settings-name">Display name</Label>
+              <Tooltip content="Shown in the sidebar, header menu, and email greetings.">
+                <Info className="size-3.5 text-muted-foreground" />
+              </Tooltip>
+            </div>
             <Input
               id="settings-name"
               value={profile.name}
@@ -265,7 +278,12 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="settings-username">Username</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="settings-username">Username</Label>
+              <Tooltip content="Unique lowercase handle for your IdleDesk account.">
+                <Info className="size-3.5 text-muted-foreground" />
+              </Tooltip>
+            </div>
             <Input
               id="settings-username"
               value={profile.username}
@@ -278,6 +296,9 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         <div className="space-y-1.5">
           <Label htmlFor="settings-email">Email</Label>
           <Input id="settings-email" value={profile.email} disabled />
+          <p className="text-xs text-muted-foreground">
+            Used for sign-in and reset notifications. Managed by your authentication provider.
+          </p>
         </div>
 
         <div className="space-y-3">
@@ -306,30 +327,36 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         onSubmit={handleSavePrefs}
         className="rounded-lg border border-border bg-card p-5 space-y-4"
       >
-        <h2 className="text-base font-semibold">Timezone & Alerts</h2>
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold">Timezone & Alerts</h2>
+          <p className="text-xs text-muted-foreground">
+            Control how local reset timestamps, Today badges, and Soon reminders are calculated.
+          </p>
+        </div>
 
         <div className="space-y-2">
-          <Label htmlFor="settings-timezone-select">Timezone (IANA)</Label>
-          <select
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor="settings-timezone-select">Timezone (IANA)</Label>
+            <Tooltip content="Determines local reset times, Today badges, and email timestamps.">
+              <Info className="size-3.5 text-muted-foreground" />
+            </Tooltip>
+          </div>
+          <ComboboxSelect
             id="settings-timezone-select"
             value={showCustomTimezoneInput ? "__custom__" : prefs.timezone}
-            onChange={(e) => {
-              if (e.target.value === "__custom__") {
+            options={timezoneOptions.map((tz) => ({ value: tz, label: tz }))}
+            placeholder="Select timezone..."
+            searchPlaceholder="Search timezone (e.g. Asia/Manila)..."
+            customOptionLabel="Custom timezone..."
+            onSelect={(selected) => {
+              if (selected === "__custom__") {
                 setCustomTimezoneMode(true);
               } else {
                 setCustomTimezoneMode(false);
-                setPrefs((prev) => ({ ...prev, timezone: e.target.value }));
+                setPrefs((prev) => ({ ...prev, timezone: selected }));
               }
             }}
-            className="flex h-9 w-full rounded-[8px] border border-input bg-background px-3 py-1 text-[14px] text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
-          >
-            {timezoneOptions.map((tz) => (
-              <option key={tz} value={tz}>
-                {tz}
-              </option>
-            ))}
-            <option value="__custom__">Custom timezone...</option>
-          </select>
+          />
           {showCustomTimezoneInput ? (
             <Input
               id="settings-timezone"
@@ -339,6 +366,9 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
               required
             />
           ) : null}
+          <p className="text-xs text-muted-foreground">
+            Pick an IANA timezone or choose Custom timezone to enter one manually.
+          </p>
         </div>
 
         <div className="flex items-center justify-between py-1">
@@ -363,63 +393,71 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
           />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <Label htmlFor="soon-5h">5-hour soon (min)</Label>
-            <Input
-              id="soon-5h"
-              type="number"
-              min={1}
-              max={300}
-              value={prefs.soonMinutes.FIVE_HOUR}
-              onChange={(e) =>
-                setPrefs((prev) => ({
-                  ...prev,
-                  soonMinutes: {
-                    ...prev.soonMinutes,
-                    FIVE_HOUR: Number.parseInt(e.target.value, 10) || 30,
-                  },
-                }))
-              }
-            />
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-medium">Soon alert lead times</span>
+            <Tooltip content="How many minutes before a quota resets to trigger a Soon warning.">
+              <Info className="size-3.5 text-muted-foreground" />
+            </Tooltip>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="soon-wk">Weekly soon (min)</Label>
-            <Input
-              id="soon-wk"
-              type="number"
-              min={1}
-              max={10080}
-              value={prefs.soonMinutes.WEEKLY}
-              onChange={(e) =>
-                setPrefs((prev) => ({
-                  ...prev,
-                  soonMinutes: {
-                    ...prev.soonMinutes,
-                    WEEKLY: Number.parseInt(e.target.value, 10) || 180,
-                  },
-                }))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="soon-mo">Monthly soon (min)</Label>
-            <Input
-              id="soon-mo"
-              type="number"
-              min={1}
-              max={43200}
-              value={prefs.soonMinutes.MONTHLY}
-              onChange={(e) =>
-                setPrefs((prev) => ({
-                  ...prev,
-                  soonMinutes: {
-                    ...prev.soonMinutes,
-                    MONTHLY: Number.parseInt(e.target.value, 10) || 1440,
-                  },
-                }))
-              }
-            />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <Label htmlFor="soon-5h">5-hour soon (min)</Label>
+              <Input
+                id="soon-5h"
+                type="number"
+                min={1}
+                max={300}
+                value={prefs.soonMinutes.FIVE_HOUR}
+                onChange={(e) =>
+                  setPrefs((prev) => ({
+                    ...prev,
+                    soonMinutes: {
+                      ...prev.soonMinutes,
+                      FIVE_HOUR: Number.parseInt(e.target.value, 10) || 30,
+                    },
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="soon-wk">Weekly soon (min)</Label>
+              <Input
+                id="soon-wk"
+                type="number"
+                min={1}
+                max={10080}
+                value={prefs.soonMinutes.WEEKLY}
+                onChange={(e) =>
+                  setPrefs((prev) => ({
+                    ...prev,
+                    soonMinutes: {
+                      ...prev.soonMinutes,
+                      WEEKLY: Number.parseInt(e.target.value, 10) || 180,
+                    },
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="soon-mo">Monthly soon (min)</Label>
+              <Input
+                id="soon-mo"
+                type="number"
+                min={1}
+                max={43200}
+                value={prefs.soonMinutes.MONTHLY}
+                onChange={(e) =>
+                  setPrefs((prev) => ({
+                    ...prev,
+                    soonMinutes: {
+                      ...prev.soonMinutes,
+                      MONTHLY: Number.parseInt(e.target.value, 10) || 1440,
+                    },
+                  }))
+                }
+              />
+            </div>
           </div>
         </div>
 
@@ -435,7 +473,12 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
           onSubmit={handleChangePassword}
           className="rounded-lg border border-border bg-card p-5 space-y-4"
         >
-          <h2 className="text-base font-semibold">Change Password</h2>
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold">Change Password</h2>
+            <p className="text-xs text-muted-foreground">
+              Use at least 12 characters. Updating your password signs you out of active sessions.
+            </p>
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="current-password">Current password</Label>
             <PasswordInput

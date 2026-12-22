@@ -7,10 +7,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
-import { SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
+import { SlidingIndicator, SkeletonCrossfade } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
+import { ComboboxSelect } from "@/Components/Ui/ComboboxSelect";
+import { DatePicker, DateTimePicker } from "@/Components/Ui/DateTimePicker";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
+import { AgentWizardSkeleton } from "@/Components/Ui/PageSkeletons";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatLimitTypeLabel } from "@/Lib/Limits/Format";
 import { MOTION_DURATION, MOTION_EASE } from "@/Lib/Motion";
@@ -299,7 +302,11 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
   }
 
   if (loading) {
-    return <div className="h-64 animate-pulse rounded-lg border border-border bg-muted/40" />;
+    return (
+      <SkeletonCrossfade loading={loading} skeleton={<AgentWizardSkeleton />}>
+        <div />
+      </SkeletonCrossfade>
+    );
   }
 
   return (
@@ -472,13 +479,7 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
 
                 <div className="space-y-1.5">
                   <Label htmlFor="purchase-date">Purchase date (reference only)</Label>
-                  <Input
-                    id="purchase-date"
-                    type="date"
-                    value={purchaseDate}
-                    onChange={(e) => setPurchaseDate(e.target.value)}
-                    required
-                  />
+                  <DatePicker id="purchase-date" value={purchaseDate} onChange={setPurchaseDate} />
                 </div>
 
                 <div className="flex justify-between">
@@ -502,11 +503,28 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="agent-timezone">Display timezone</Label>
-                  <Input
+                  <ComboboxSelect
                     id="agent-timezone"
                     value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    placeholder="UTC"
+                    options={(() => {
+                      try {
+                        return Intl.supportedValuesOf("timeZone").map((tz) => ({
+                          value: tz,
+                          label: tz,
+                        }));
+                      } catch {
+                        return [
+                          { value: "UTC", label: "UTC" },
+                          { value: "America/New_York", label: "America/New_York" },
+                          { value: "Europe/London", label: "Europe/London" },
+                          { value: "Asia/Tokyo", label: "Asia/Tokyo" },
+                          { value: "Asia/Manila", label: "Asia/Manila" },
+                        ];
+                      }
+                    })()}
+                    placeholder="Select timezone..."
+                    searchPlaceholder="Search timezone..."
+                    onSelect={setTimezone}
                   />
                 </div>
 
@@ -543,11 +561,11 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
 
                         {lim.enabled ? (
                           <div className="space-y-1">
-                            <Input
-                              type="datetime-local"
+                            <DateTimePicker
                               value={lim.resetLocal}
-                              onChange={(e) => {
-                                const val = e.target.value;
+                              clearable
+                              placeholder="Pick next reset date & time..."
+                              onChange={(val) => {
                                 setLimits((prev) =>
                                   prev.map((item, i) =>
                                     i === idx ? { ...item, resetLocal: val } : item

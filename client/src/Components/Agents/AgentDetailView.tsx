@@ -9,7 +9,7 @@ import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
-import { Input } from "@/Components/Ui/Input";
+import { DateTimePicker } from "@/Components/Ui/DateTimePicker";
 import { AgentDetailSkeleton } from "@/Components/Ui/PageSkeletons";
 import { Switch } from "@/Components/Ui/Switch";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
@@ -342,10 +342,11 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
         >
           <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-lg space-y-4">
             <h2 className="text-base font-semibold">Edit {editLimit.scope} reset time</h2>
-            <Input
-              type="datetime-local"
+            <DateTimePicker
               value={editTimeValue}
-              onChange={(e) => setEditTimeValue(e.target.value)}
+              clearable
+              placeholder="Pick next reset date & time..."
+              onChange={setEditTimeValue}
             />
             <div className="flex justify-end gap-2">
               <Button

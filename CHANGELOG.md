@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.5] - 2026-12-23
+### Changed
+- Replaced the native `<select>` timezone dropdown with a searchable shadcn-styled `ComboboxSelect` popover (`client/src/Components/Ui/ComboboxSelect.tsx`) supporting **Custom timezone...** entry in Settings and the Add/Edit Agent wizard.
+- Replaced native `<input type="date">` and `<input type="datetime-local">` controls with custom shadcn-styled `DatePicker` and `DateTimePicker` calendar/time popovers (`client/src/Components/Ui/DateTimePicker.tsx`) in `AgentWizard` and `AgentDetailView`.
+- Added per-section helper descriptions and `Tooltip` info icons across `SettingsView` (Profile, Timezone & Alerts, Soon lead times, and Change Password).
+- Wired `AgentWizardSkeleton` (`SkeletonCrossfade`) into `AgentWizard` so `/agents/new` and `/agents/[id]/edit` show component-matched skeletons while loading.
+
 ## [1.0.4] - 2026-12-23
 ### Fixed
 - Fixed overlapping limit bars/text in `ResetRail` when an agent has multiple limits in the same view mode (e.g. Antigravity Gemini models + Claude & GPT models) by rendering one track row per limit.
