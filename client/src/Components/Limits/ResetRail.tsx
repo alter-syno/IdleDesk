@@ -20,6 +20,8 @@ interface ResetRailProps {
   nowMs: number;
   timezone: string;
   soonMinutes: Preferences["soonMinutes"];
+  viewMode?: "FIVE_HOUR" | "WEEKLY";
+  onViewModeChange?: (mode: "FIVE_HOUR" | "WEEKLY") => void;
   onSelectLimit?: (target: RailTarget) => void;
   title?: string;
 }
@@ -53,10 +55,17 @@ export function ResetRail({
   agents,
   nowMs,
   timezone,
+  viewMode: controlledViewMode,
+  onViewModeChange,
   onSelectLimit,
   title = "Reset rail",
 }: ResetRailProps) {
-  const [viewMode, setViewMode] = useState<"FIVE_HOUR" | "WEEKLY">("FIVE_HOUR");
+  const [internalViewMode, setInternalViewMode] = useState<"FIVE_HOUR" | "WEEKLY">("FIVE_HOUR");
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (mode: "FIVE_HOUR" | "WEEKLY") => {
+    setInternalViewMode(mode);
+    onViewModeChange?.(mode);
+  };
   const railId = useId();
   const reduced = useReducedMotion();
 

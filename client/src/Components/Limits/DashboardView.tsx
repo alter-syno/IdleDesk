@@ -87,6 +87,7 @@ export function DashboardView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [railMode, setRailMode] = useState<"FIVE_HOUR" | "WEEKLY">("FIVE_HOUR");
   const [startTarget, setStartTarget] = useState<FlattenedLimit | null>(null);
   const [starting, setStarting] = useState(false);
   const [fixedHitTarget, setFixedHitTarget] = useState<FlattenedLimit | null>(null);
@@ -413,7 +414,63 @@ export function DashboardView() {
   }
 
   const allTimers = [...readyItems, ...coolingItems];
+  const fiveHourTimers = allTimers.filter((item) => item.limit.type === "FIVE_HOUR");
+  const fixedTimers = allTimers.filter(
+    (item) => item.limit.type === "WEEKLY" || item.limit.type === "MONTHLY"
+  );
   const nextReadyFiveHour = readyItems.find((item) => item.limit.type === "FIVE_HOUR") ?? null;
+  const nextReadyFixed =
+    readyItems.find((item) => item.limit.type === "WEEKLY" || item.limit.type === "MONTHLY") ??
+    null;
+  const allFixedAreMonthly =
+    fixedTimers.length > 0 && fixedTimers.every((item) => item.limit.type === "MONTHLY");
+
+  const headerLimitAction =
+    railMode === "FIVE_HOUR"
+      ? nextReadyFiveHour
+        ? {
+            disabled: false,
+            label: "I hit my limit",
+            tip: `Start ${nextReadyFiveHour.agent.name} (${nextReadyFiveHour.limit.scope}) 5-hour cooldown`,
+            onClick: () => setStartTarget(nextReadyFiveHour),
+          }
+        : {
+            disabled: true,
+            label: fiveHourTimers.length > 0 ? "5-hour timer running" : "No 5-hour limit",
+            tip:
+              fiveHourTimers.length > 0
+                ? "All 5-hour windows are currently cooling down"
+                : "No 5-hour windows tracked yet",
+            onClick: () => {},
+          }
+      : nextReadyFixed
+        ? {
+            disabled: false,
+            label: "I hit my limit",
+            tip: `Set ${nextReadyFixed.agent.name} (${nextReadyFixed.limit.scope}) ${formatLimitTypeLabel(
+              nextReadyFixed.limit.type
+            ).toLowerCase()} reset time`,
+            onClick: () => {
+              setFixedHitTarget(nextReadyFixed);
+              setFixedResetValue(defaultFixedResetInput(nextReadyFixed.limit));
+            },
+          }
+        : {
+            disabled: true,
+            label:
+              fixedTimers.length > 0
+                ? allFixedAreMonthly
+                  ? "Monthly timer running"
+                  : "Weekly timer running"
+                : "No weekly/monthly limit",
+            tip:
+              fixedTimers.length > 0
+                ? `All ${
+                    allFixedAreMonthly ? "monthly" : "weekly & monthly"
+                  } limits already have active countdowns`
+                : "No weekly or monthly limits tracked yet",
+            onClick: () => {},
+          };
 
   return (
     <div className="space-y-6">
@@ -428,24 +485,16 @@ export function DashboardView() {
           <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Tooltip
-            content={
-              nextReadyFiveHour
-                ? `Start ${nextReadyFiveHour.agent.name} (${nextReadyFiveHour.limit.scope}) 5-hour cooldown`
-                : "All 5-hour windows are currently cooling down"
-            }
-          >
+          <Tooltip content={headerLimitAction.tip}>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={!nextReadyFiveHour}
-              onClick={() => {
-                if (nextReadyFiveHour) setStartTarget(nextReadyFiveHour);
-              }}
+              disabled={headerLimitAction.disabled}
+              onClick={headerLimitAction.onClick}
             >
               <Flame className="size-4 text-soon" />
-              {nextReadyFiveHour ? "I hit my limit" : "5-hour timer running"}
+              {headerLimitAction.label}
             </Button>
           </Tooltip>
           <Tooltip content="Press N anywhere to add a new timer">
@@ -464,6 +513,8 @@ export function DashboardView() {
         nowMs={nowMs}
         timezone={prefs.timezone}
         soonMinutes={prefs.soonMinutes}
+        viewMode={railMode}
+        onViewModeChange={setRailMode}
         onSelectLimit={handleRailSelect}
       />
 
