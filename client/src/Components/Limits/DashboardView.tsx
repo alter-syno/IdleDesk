@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -18,11 +19,18 @@ import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { ResetRail, type RailTarget } from "@/Components/Limits/ResetRail";
+import {
+  AnimatedList,
+  AnimatedListItem,
+  ResetReadyPulse,
+  SkeletonCrossfade,
+} from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
 import { Skeleton } from "@/Components/Ui/Skeleton";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
+import { MOTION_DURATION, MOTION_EASE } from "@/Lib/Motion";
 import {
   formatCountdown,
   formatLimitTypeLabel,
@@ -275,23 +283,29 @@ export function DashboardView() {
     router.push(`/agents/${encodeURIComponent(target.agent.id)}`);
   }
 
+  const dashboardSkeleton = (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-9 w-28" />
+      </div>
+      <Skeleton className="h-44 w-full rounded-[20px]" />
+      <div className="space-y-2">
+        <Skeleton className="h-14 w-full rounded-[12px]" />
+        <Skeleton className="h-14 w-full rounded-[12px]" />
+        <Skeleton className="h-14 w-full rounded-[12px]" />
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-7 w-40" />
-            <Skeleton className="h-4 w-72" />
-          </div>
-          <Skeleton className="h-9 w-28" />
-        </div>
-        <Skeleton className="h-44 w-full rounded-[20px]" />
-        <div className="space-y-2">
-          <Skeleton className="h-14 w-full rounded-[12px]" />
-          <Skeleton className="h-14 w-full rounded-[12px]" />
-          <Skeleton className="h-14 w-full rounded-[12px]" />
-        </div>
-      </div>
+      <SkeletonCrossfade loading={loading} skeleton={dashboardSkeleton}>
+        <div />
+      </SkeletonCrossfade>
     );
   }
 
@@ -389,7 +403,7 @@ export function DashboardView() {
             <span className="text-[13px] text-muted-foreground">{prefs.timezone}</span>
           </div>
 
-          <div className="divide-y divide-border rounded-[20px] border border-border bg-card overflow-hidden">
+          <AnimatedList className="divide-y divide-border rounded-[20px] border border-border bg-card overflow-hidden">
             {allTimers.map(({ agent, limit }) => {
               const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
               const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
@@ -398,17 +412,20 @@ export function DashboardView() {
               const today = !isReady && isTodayInTimezone(limit.nextResetAt, nowMs, prefs.timezone);
 
               return (
-                <div
+                <AnimatedListItem
                   key={limit.id}
+                  layoutId={`timer-${limit.id}`}
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-secondary/40"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <AgentLogo
-                      name={agent.name}
-                      logoUrl={agent.logoUrl}
-                      presetKey={agent.presetKey}
-                      size="sm"
-                    />
+                    <ResetReadyPulse ready={isReady}>
+                      <AgentLogo
+                        name={agent.name}
+                        logoUrl={agent.logoUrl}
+                        presetKey={agent.presetKey}
+                        size="sm"
+                      />
+                    </ResetReadyPulse>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
@@ -432,29 +449,42 @@ export function DashboardView() {
                   </div>
 
                   <div className="flex items-center gap-1.5">
-                    {!isReady ? (
-                      <span
-                        className={`mr-1 text-[14px] font-semibold tabular-nums ${
-                          soon ? "text-soon" : "text-foreground"
-                        }`}
-                      >
-                        {formatCountdown(limit.nextResetAt, nowMs)}
-                      </span>
-                    ) : null}
-
-                    {limit.type === "FIVE_HOUR" && isReady ? (
-                      <Tooltip content="Start 5-hour window">
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          onClick={() => setStartTarget({ agent, limit })}
+                    <AnimatePresence mode="wait" initial={false}>
+                      {!isReady ? (
+                        <motion.span
+                          key="countdown"
+                          initial={{ opacity: 0, scale: 0.92 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.92 }}
+                          transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
+                          className={`mr-1 text-[14px] font-semibold tabular-nums ${
+                            soon ? "text-soon" : "text-foreground"
+                          }`}
                         >
-                          <Play className="size-3" />
-                          Start
-                        </Button>
-                      </Tooltip>
-                    ) : null}
+                          {formatCountdown(limit.nextResetAt, nowMs)}
+                        </motion.span>
+                      ) : limit.type === "FIVE_HOUR" ? (
+                        <motion.div
+                          key="start-btn"
+                          initial={{ opacity: 0, scale: 0.92 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.92 }}
+                          transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
+                        >
+                          <Tooltip content="Start 5-hour window">
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              onClick={() => setStartTarget({ agent, limit })}
+                            >
+                              <Play className="size-3" />
+                              Start
+                            </Button>
+                          </Tooltip>
+                        </motion.div>
+                      ) : null}
+                    </AnimatePresence>
 
                     <Tooltip content={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}>
                       <Button
@@ -494,10 +524,10 @@ export function DashboardView() {
                       </Button>
                     </Tooltip>
                   </div>
-                </div>
+                </AnimatedListItem>
               );
             })}
-          </div>
+          </AnimatedList>
         </section>
 
         <aside aria-label="Notifications panel" className="space-y-2">

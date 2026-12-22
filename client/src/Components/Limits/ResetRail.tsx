@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useId, useMemo, useState } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
+import { ResetReadyPulse, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
-import { Button } from "@/Components/Ui/Button";
 import { Tooltip } from "@/Components/Ui/Tooltip";
+import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/Lib/Motion";
 import {
   formatCountdown,
   formatLimitTypeLabel,
@@ -41,6 +43,8 @@ export function ResetRail({
   title = "Reset rail",
 }: ResetRailProps) {
   const [viewMode, setViewMode] = useState<"FIVE_HOUR" | "WEEKLY">("FIVE_HOUR");
+  const railId = useId();
+  const reduced = useReducedMotion();
 
   const spanMs = WINDOW_DURATION_MS[viewMode];
   const windowEndMs = nowMs + spanMs;
@@ -85,22 +89,27 @@ export function ResetRail({
           </Tooltip>
         </div>
         <div className="inline-flex rounded-[12px] border border-border bg-secondary p-0.5">
-          <Button
-            type="button"
-            size="xs"
-            variant={viewMode === "FIVE_HOUR" ? "default" : "ghost"}
-            onClick={() => setViewMode("FIVE_HOUR")}
-          >
-            5-hour
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant={viewMode === "WEEKLY" ? "default" : "ghost"}
-            onClick={() => setViewMode("WEEKLY")}
-          >
-            Weekly
-          </Button>
+          {(["FIVE_HOUR", "WEEKLY"] as const).map((mode) => {
+            const active = viewMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={`relative rounded-[10px] px-2.5 py-1 text-[13px] font-medium transition-colors active:scale-[0.97] ${
+                  active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {active ? (
+                  <SlidingIndicator
+                    layoutId={`rail-mode-${railId}`}
+                    className="bg-primary rounded-[10px]"
+                  />
+                ) : null}
+                <span className="relative z-10">{mode === "FIVE_HOUR" ? "5-hour" : "Weekly"}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -127,81 +136,110 @@ export function ResetRail({
             </div>
 
             <div className="relative space-y-2.5">
-              {lanes.map(({ agent, limits }) => (
-                <div key={agent.id} className="grid grid-cols-[160px_1fr] items-center gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <AgentLogo
-                      name={agent.name}
-                      logoUrl={agent.logoUrl}
-                      presetKey={agent.presetKey}
-                      size="sm"
-                    />
-                    <span className="truncate text-[14px] font-medium">{agent.name}</span>
+              {lanes.map(({ agent, limits }) => {
+                const anyReady = limits.some((l) => {
+                  const ms = l.nextResetAt ? new Date(l.nextResetAt).getTime() : null;
+                  return l.status === "READY" || !ms || ms <= nowMs;
+                });
+                return (
+                  <div key={agent.id} className="grid grid-cols-[160px_1fr] items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ResetReadyPulse ready={anyReady}>
+                        <AgentLogo
+                          name={agent.name}
+                          logoUrl={agent.logoUrl}
+                          presetKey={agent.presetKey}
+                          size="sm"
+                        />
+                      </ResetReadyPulse>
+                      <span className="truncate text-[14px] font-medium">{agent.name}</span>
+                    </div>
+
+                    <div className="relative h-10 rounded-[12px] border border-border bg-secondary/70 overflow-hidden">
+                      <div
+                        aria-hidden="true"
+                        className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
+                      />
+                      <AnimatePresence mode="wait" initial={false}>
+                        {limits.map((limit) => {
+                          const resetMs = limit.nextResetAt
+                            ? new Date(limit.nextResetAt).getTime()
+                            : null;
+                          const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
+                          const soon =
+                            !isReady &&
+                            isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
+
+                          if (isReady) {
+                            return (
+                              <motion.button
+                                key={`${limit.id}-ready`}
+                                type="button"
+                                initial={reduced ? false : { opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={reduced ? undefined : { opacity: 0 }}
+                                transition={{ duration: MOTION_DURATION.fast }}
+                                onClick={() => onSelectLimit?.({ agent, limit })}
+                                className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <span className="font-medium text-foreground">
+                                  {limit.scope} · Ready
+                                </span>
+                                <span className="text-ready font-medium">Available now</span>
+                              </motion.button>
+                            );
+                          }
+
+                          const clampedEnd = Math.min(resetMs, windowEndMs);
+                          const widthPct = Math.max(
+                            8,
+                            Math.min(100, ((clampedEnd - nowMs) / spanMs) * 100)
+                          );
+                          const barClass = soon
+                            ? "bg-soon/20 border-r-2 border-soon text-foreground"
+                            : "bg-primary/15 border-r-2 border-primary text-foreground";
+
+                          return (
+                            <Tooltip
+                              key={`${limit.id}-cooling`}
+                              content={`${agent.name} (${limit.scope}) resets ${formatLocalDateTime(
+                                limit.nextResetAt,
+                                timezone
+                              )}`}
+                            >
+                              <motion.button
+                                type="button"
+                                onClick={() => onSelectLimit?.({ agent, limit })}
+                                initial={reduced ? false : { scaleX: 0, opacity: 0.7 }}
+                                animate={{ scaleX: 1, opacity: 1 }}
+                                exit={reduced ? undefined : { opacity: 0 }}
+                                transition={
+                                  reduced
+                                    ? { duration: 0 }
+                                    : {
+                                        scaleX: MOTION_SPRING.gentle,
+                                        opacity: {
+                                          duration: MOTION_DURATION.fast,
+                                          ease: MOTION_EASE.out,
+                                        },
+                                      }
+                                }
+                                style={{ width: `${widthPct}%`, transformOrigin: "left center" }}
+                                className={`absolute inset-y-0 left-0 flex items-center justify-between gap-2 px-3 text-left text-[13px] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${barClass}`}
+                              >
+                                <span className="truncate font-medium">{limit.scope}</span>
+                                <span className="shrink-0 font-semibold tabular-nums">
+                                  {formatCountdown(limit.nextResetAt, nowMs)}
+                                </span>
+                              </motion.button>
+                            </Tooltip>
+                          );
+                        })}
+                      </AnimatePresence>
+                    </div>
                   </div>
-
-                  <div className="relative h-10 rounded-[12px] border border-border bg-secondary/70 overflow-hidden">
-                    <div
-                      aria-hidden="true"
-                      className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
-                    />
-                    {limits.map((limit) => {
-                      const resetMs = limit.nextResetAt
-                        ? new Date(limit.nextResetAt).getTime()
-                        : null;
-                      const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-                      const soon =
-                        !isReady && isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
-
-                      if (isReady) {
-                        return (
-                          <button
-                            key={limit.id}
-                            type="button"
-                            onClick={() => onSelectLimit?.({ agent, limit })}
-                            className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <span className="font-medium text-foreground">
-                              {limit.scope} · Ready
-                            </span>
-                            <span className="text-ready font-medium">Available now</span>
-                          </button>
-                        );
-                      }
-
-                      const clampedEnd = Math.min(resetMs, windowEndMs);
-                      const widthPct = Math.max(
-                        8,
-                        Math.min(100, ((clampedEnd - nowMs) / spanMs) * 100)
-                      );
-                      const barClass = soon
-                        ? "bg-soon/20 border-r-2 border-soon text-foreground"
-                        : "bg-primary/15 border-r-2 border-primary text-foreground";
-
-                      return (
-                        <Tooltip
-                          key={limit.id}
-                          content={`${agent.name} (${limit.scope}) resets ${formatLocalDateTime(
-                            limit.nextResetAt,
-                            timezone
-                          )}`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelectLimit?.({ agent, limit })}
-                            style={{ width: `${widthPct}%` }}
-                            className={`absolute inset-y-0 left-0 flex items-center justify-between gap-2 px-3 text-left text-[13px] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${barClass}`}
-                          >
-                            <span className="truncate font-medium">{limit.scope}</span>
-                            <span className="shrink-0 font-semibold tabular-nums">
-                              {formatCountdown(limit.nextResetAt, nowMs)}
-                            </span>
-                          </button>
-                        </Tooltip>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

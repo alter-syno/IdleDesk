@@ -4,8 +4,14 @@ import { Bell, Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import {
+  AnimatedList,
+  AnimatedListItem,
+  SkeletonCrossfade,
+} from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
+import { Skeleton } from "@/Components/Ui/Skeleton";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatLimitTypeLabel } from "@/Lib/Limits/Format";
 import type { Notification, NotificationsPage } from "@/Types/Contract";
@@ -73,7 +79,14 @@ export function NotificationsView() {
   }
 
   if (loading) {
-    return <div className="h-48 animate-pulse rounded-lg border border-border bg-muted/40" />;
+    return (
+      <SkeletonCrossfade
+        loading={loading}
+        skeleton={<Skeleton className="h-48 w-full rounded-lg" />}
+      >
+        <div />
+      </SkeletonCrossfade>
+    );
   }
 
   return (
@@ -92,12 +105,13 @@ export function NotificationsView() {
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card">
+        <AnimatedList className="divide-y divide-border rounded-lg border border-border bg-card overflow-hidden">
           {items.map((item) => {
             const unread = !item.readAt;
             return (
-              <div
+              <AnimatedListItem
                 key={item.id}
+                layoutId={`notif-${item.id}`}
                 className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${
                   unread ? "bg-accent/30" : ""
                 }`}
@@ -138,10 +152,10 @@ export function NotificationsView() {
                 ) : (
                   <span className="text-xs text-muted-foreground">Read</span>
                 )}
-              </div>
+              </AnimatedListItem>
             );
           })}
-        </div>
+        </AnimatedList>
       )}
 
       {nextCursor ? (

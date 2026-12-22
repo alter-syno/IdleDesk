@@ -8,6 +8,7 @@ import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { ReauthDialog } from "@/Components/Dialogs/ReauthDialog";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
 import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
+import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
@@ -43,10 +44,13 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   });
 
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<ActionStatus>("idle");
   const [savingPrefs, setSavingPrefs] = useState(false);
+  const [prefsStatus, setPrefsStatus] = useState<ActionStatus>("idle");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordStatus, setPasswordStatus] = useState<ActionStatus>("idle");
 
   const [deleteReauthOpen, setDeleteReauthOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -82,6 +86,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   async function handleSaveProfile(event: React.FormEvent) {
     event.preventDefault();
     setSavingProfile(true);
+    setProfileStatus("loading");
     try {
       const res = await apiFetch("/api/account/profile", {
         method: "PATCH",
@@ -99,9 +104,13 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         throw new Error(err?.error?.message ?? "Failed to update profile");
       }
       await update();
+      setProfileStatus("success");
       toast.success("Profile updated");
+      setTimeout(() => setProfileStatus("idle"), 1600);
     } catch (err) {
+      setProfileStatus("error");
       toast.error(err instanceof Error ? err.message : "Failed to update profile");
+      setTimeout(() => setProfileStatus("idle"), 1600);
     } finally {
       setSavingProfile(false);
     }
@@ -110,6 +119,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   async function handleSavePrefs(event: React.FormEvent) {
     event.preventDefault();
     setSavingPrefs(true);
+    setPrefsStatus("loading");
     try {
       const res = await apiFetch("/api/preferences", {
         method: "PUT",
@@ -117,9 +127,13 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         body: JSON.stringify(prefs),
       });
       if (!res.ok) throw new Error("Failed to update preferences");
+      setPrefsStatus("success");
       toast.success("Alert preferences saved");
+      setTimeout(() => setPrefsStatus("idle"), 1600);
     } catch (err) {
+      setPrefsStatus("error");
       toast.error(err instanceof Error ? err.message : "Failed to update preferences");
+      setTimeout(() => setPrefsStatus("idle"), 1600);
     } finally {
       setSavingPrefs(false);
     }
@@ -128,6 +142,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   async function handleChangePassword(event: React.FormEvent) {
     event.preventDefault();
     setSavingPassword(true);
+    setPasswordStatus("loading");
     try {
       const res = await apiFetch("/api/account/password", {
         method: "POST",
@@ -140,10 +155,13 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         } | null;
         throw new Error(err?.error?.message ?? "Could not change password");
       }
+      setPasswordStatus("success");
       toast.success("Password updated. Please sign in again.");
       await signOut({ callbackUrl: "/sign-in" });
     } catch (err) {
+      setPasswordStatus("error");
       toast.error(err instanceof Error ? err.message : "Failed to change password");
+      setTimeout(() => setPasswordStatus("idle"), 1600);
     } finally {
       setSavingPassword(false);
     }
@@ -239,9 +257,9 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" disabled={savingProfile}>
+          <ActionButton type="submit" status={profileStatus} disabled={savingProfile}>
             {savingProfile ? "Saving..." : "Save profile"}
-          </Button>
+          </ActionButton>
         </div>
       </form>
 
@@ -344,9 +362,9 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" disabled={savingPrefs}>
+          <ActionButton type="submit" status={prefsStatus} disabled={savingPrefs}>
             {savingPrefs ? "Saving..." : "Save preferences"}
-          </Button>
+          </ActionButton>
         </div>
       </form>
 
@@ -376,9 +394,9 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
             />
           </div>
           <div className="flex justify-end">
-            <Button type="submit" disabled={savingPassword}>
+            <ActionButton type="submit" status={passwordStatus} disabled={savingPassword}>
               {savingPassword ? "Updating..." : "Update password"}
-            </Button>
+            </ActionButton>
           </div>
         </form>
       ) : null}

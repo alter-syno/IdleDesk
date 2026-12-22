@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/Components/Dialogs/CompleteProfileModal";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { PageTransition, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { CommandMenu } from "@/Components/Shell/CommandMenu";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
@@ -227,11 +228,17 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                       "relative flex w-full items-center rounded-[12px] py-2 text-[14px] transition-colors",
                       isCollapsed ? "justify-center px-2" : "justify-between px-2.5",
                       active
-                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground border border-border"
+                        ? "font-medium text-sidebar-accent-foreground"
                         : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground"
                     )}
                   >
-                    <span className="flex items-center gap-2.5">
+                    {active ? (
+                      <SlidingIndicator
+                        layoutId={isMobileDrawer ? "mobile-nav-pill" : "sidebar-nav-pill"}
+                        className="bg-sidebar-accent border border-border"
+                      />
+                    ) : null}
+                    <span className="relative z-10 flex items-center gap-2.5">
                       <Icon className="size-4 shrink-0" />
                       {!isCollapsed ? <span>{item.label}</span> : null}
                     </span>
@@ -405,7 +412,9 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
+          <PageTransition routeKey={pathname}>{children}</PageTransition>
+        </main>
       </div>
 
       <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />

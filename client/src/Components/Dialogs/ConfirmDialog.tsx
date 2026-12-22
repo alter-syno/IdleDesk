@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { Button } from "@/Components/Ui/Button";
+import { DIALOG_CONTENT_VARIANTS, DIALOG_OVERLAY_VARIANTS } from "@/Lib/Motion";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -49,20 +50,20 @@ export function ConfirmDialog({
           aria-describedby="confirm-dialog-desc"
         >
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            variants={DIALOG_OVERLAY_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={() => {
               if (!loading) onOpenChange(false);
             }}
             className="fixed inset-0 bg-black/50"
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 6 }}
-            transition={{ duration: 0.18 }}
+            variants={DIALOG_CONTENT_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className="relative z-10 w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-lg"
           >
             <h2 id="confirm-dialog-title" className="text-base font-semibold text-card-foreground">

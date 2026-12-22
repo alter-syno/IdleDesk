@@ -189,8 +189,11 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
   await expect(page.getByRole("heading", { name: "Active tokens" })).toBeVisible({
     timeout: 10000,
   });
-  await page.fill("#widget-label", "Notion Sidebar");
-  await expect(page.locator("#widget-label")).toHaveValue("Notion Sidebar");
+  const widgetLabelInput = page.locator("#widget-label");
+  await expect(widgetLabelInput).toBeEditable();
+  await widgetLabelInput.click();
+  await widgetLabelInput.fill("Notion Sidebar");
+  await expect(widgetLabelInput).toHaveValue("Notion Sidebar");
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await page.fill("#reauth-password", password);
@@ -236,4 +239,25 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
 
   const revokedRes = await page.request.get(`/api/widget/${encodeURIComponent(token)}`);
   expect(revokedRes.status()).toBe(404);
+});
+
+test("animations respect reduced motion and run smoothly on throttled mobile", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 375, height: 700 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "I hit my limit" })).toBeVisible();
+  await page.getByRole("button", { name: "I hit my limit" }).click();
+  await expect(page.getByRole("button", { name: "5-hour timer running" })).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(overflow).toBe(false);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 });

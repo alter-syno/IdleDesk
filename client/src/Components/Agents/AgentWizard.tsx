@@ -1,16 +1,19 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatLimitTypeLabel } from "@/Lib/Limits/Format";
+import { MOTION_DURATION, MOTION_EASE } from "@/Lib/Motion";
 import type { Agent, LimitType, Preset } from "@/Types/Contract";
 
 interface AgentWizardProps {
@@ -326,232 +329,268 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-5 space-y-5">
-        {step === 1 ? (
-          <>
-            <div className="space-y-2">
-              <Label>Preset</Label>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {presets.map((preset) => (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset.key)}
-                    className={`flex items-center gap-3 rounded-md border p-3 text-left transition-colors ${
-                      presetKey === preset.key
-                        ? "border-primary bg-accent ring-1 ring-primary"
-                        : "border-border hover:bg-muted/50"
-                    }`}
-                  >
-                    <AgentLogo name={preset.label} logoUrl={preset.logoUrl} size="sm" />
-                    <span className="text-sm font-medium">{preset.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {selectedPreset ? (
-              <div className="space-y-2">
-                <Label>Plan</Label>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {selectedPreset.plans.map((plan) => (
-                    <button
-                      key={plan.key}
-                      type="button"
-                      onClick={() => handleSelectPlan(plan.key)}
-                      className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
-                        planKey === plan.key
-                          ? "border-primary bg-accent font-medium ring-1 ring-primary"
-                          : "border-border hover:bg-muted/50"
-                      }`}
-                    >
-                      {plan.label}
-                    </button>
-                  ))}
+      <div className="rounded-lg border border-border bg-card p-5 space-y-5 overflow-hidden">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
+            className="space-y-5"
+          >
+            {step === 1 ? (
+              <>
+                <div className="space-y-2">
+                  <Label>Preset</Label>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {presets.map((preset) => {
+                      const selected = presetKey === preset.key;
+                      return (
+                        <button
+                          key={preset.key}
+                          type="button"
+                          onClick={() => handleSelectPreset(preset.key)}
+                          className={`relative flex items-center gap-3 rounded-md border p-3 text-left transition-colors active:scale-[0.98] ${
+                            selected ? "border-primary" : "border-border hover:bg-muted/50"
+                          }`}
+                        >
+                          {selected ? (
+                            <SlidingIndicator
+                              layoutId="wizard-preset-pill"
+                              className="bg-accent ring-1 ring-primary rounded-md"
+                            />
+                          ) : null}
+                          <span className="relative z-10 flex items-center gap-3">
+                            <AgentLogo name={preset.label} logoUrl={preset.logoUrl} size="sm" />
+                            <span className="text-sm font-medium">{preset.label}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+
+                {selectedPreset ? (
+                  <div className="space-y-2">
+                    <Label>Plan</Label>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {selectedPreset.plans.map((plan) => {
+                        const selected = planKey === plan.key;
+                        return (
+                          <button
+                            key={plan.key}
+                            type="button"
+                            onClick={() => handleSelectPlan(plan.key)}
+                            className={`relative rounded-md border px-3 py-2 text-left text-sm transition-colors active:scale-[0.98] ${
+                              selected
+                                ? "border-primary font-medium"
+                                : "border-border hover:bg-muted/50"
+                            }`}
+                          >
+                            {selected ? (
+                              <SlidingIndicator
+                                layoutId="wizard-plan-pill"
+                                className="bg-accent ring-1 ring-primary rounded-md"
+                              />
+                            ) : null}
+                            <span className="relative z-10">{plan.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    disabled={!selectedPreset || !selectedPlan}
+                    onClick={() => setStep(2)}
+                  >
+                    Next
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </>
             ) : null}
 
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                disabled={!selectedPreset || !selectedPlan}
-                onClick={() => setStep(2)}
-              >
-                Next
-                <ArrowRight className="size-4" />
-              </Button>
-            </div>
-          </>
-        ) : null}
+            {step === 2 ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-name">Agent name</Label>
+                  <Input
+                    id="agent-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Work Claude Code"
+                    required
+                  />
+                </div>
 
-        {step === 2 ? (
-          <>
-            <div className="space-y-1.5">
-              <Label htmlFor="agent-name">Agent name</Label>
-              <Input
-                id="agent-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Work Claude Code"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Logo</Label>
-              <div className="flex items-center gap-3">
-                <AgentLogo name={name || "A"} logoUrl={logoUrl} size="lg" />
-                {cloudinaryEnabled ? (
-                  <>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={handleLogoUpload}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={uploading}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Upload className="size-3.5" />
-                      {uploading ? "Uploading..." : "Upload logo"}
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    Uses preset logo or letter tile.
-                  </span>
-                )}
-                {logoUrl ? (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setLogoUrl(null)}>
-                    Use letter tile
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="purchase-date">Purchase date (reference only)</Label>
-              <Input
-                id="purchase-date"
-                type="date"
-                value={purchaseDate}
-                onChange={(e) => setPurchaseDate(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="flex justify-between">
-              <Button type="button" variant="outline" onClick={() => setStep(1)}>
-                <ArrowLeft className="size-4" />
-                Back
-              </Button>
-              <Button
-                type="button"
-                disabled={!name.trim() || !purchaseDate}
-                onClick={() => setStep(3)}
-              >
-                Next
-                <ArrowRight className="size-4" />
-              </Button>
-            </div>
-          </>
-        ) : null}
-
-        {step === 3 ? (
-          <>
-            <div className="space-y-1.5">
-              <Label htmlFor="agent-timezone">Display timezone</Label>
-              <Input
-                id="agent-timezone"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                placeholder="UTC"
-              />
-            </div>
-
-            <div className="space-y-3">
-              <Label>Reset times</Label>
-              <div className="divide-y divide-border rounded-md border border-border">
-                {limits.map((lim, idx) => (
-                  <div key={`${lim.type}-${lim.scope}`} className="p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{lim.scope}</span>
-                        <span className="rounded bg-secondary px-1.5 py-0.5 text-xs">
-                          {formatLimitTypeLabel(lim.type)}
-                        </span>
-                      </div>
-                      {lim.optional ? (
-                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <input
-                            type="checkbox"
-                            checked={lim.enabled}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              setLimits((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, enabled: checked } : item
-                                )
-                              );
-                            }}
-                          />
-                          Track
-                        </label>
-                      ) : null}
-                    </div>
-
-                    {lim.enabled ? (
-                      <div className="space-y-1">
-                        <Input
-                          type="datetime-local"
-                          value={lim.resetLocal}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setLimits((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, resetLocal: val } : item
-                              )
-                            );
-                          }}
+                <div className="space-y-2">
+                  <Label>Logo</Label>
+                  <div className="flex items-center gap-3">
+                    <AgentLogo name={name || "A"} logoUrl={logoUrl} size="lg" />
+                    {cloudinaryEnabled ? (
+                      <>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={handleLogoUpload}
                         />
-                        <p className="text-xs text-muted-foreground">
-                          {lim.type === "FIVE_HOUR"
-                            ? "Leave empty if this window is currently ready."
-                            : "Enter the next future reset date and time shown in the tool."}
-                        </p>
-                      </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={uploading}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <Upload className="size-3.5" />
+                          {uploading ? "Uploading..." : "Upload logo"}
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Uses preset logo or letter tile.
+                      </span>
+                    )}
+                    {logoUrl ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setLogoUrl(null)}
+                      >
+                        Use letter tile
+                      </Button>
                     ) : null}
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
 
-            {validationError ? <p className="text-xs text-destructive">{validationError}</p> : null}
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchase-date">Purchase date (reference only)</Label>
+                  <Input
+                    id="purchase-date"
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    required
+                  />
+                </div>
 
-            <div className="flex justify-between">
-              <Button type="button" variant="outline" onClick={() => setStep(2)}>
-                <ArrowLeft className="size-4" />
-                Back
-              </Button>
-              <Button
-                type="button"
-                onClick={() => {
-                  if (validateStep3()) {
-                    setConfirmOpen(true);
-                  }
-                }}
-              >
-                {mode === "edit" ? "Save changes" : "Create agent"}
-              </Button>
-            </div>
-          </>
-        ) : null}
+                <div className="flex justify-between">
+                  <Button type="button" variant="outline" onClick={() => setStep(1)}>
+                    <ArrowLeft className="size-4" />
+                    Back
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={!name.trim() || !purchaseDate}
+                    onClick={() => setStep(3)}
+                  >
+                    Next
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </>
+            ) : null}
+
+            {step === 3 ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="agent-timezone">Display timezone</Label>
+                  <Input
+                    id="agent-timezone"
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    placeholder="UTC"
+                  />
+                </div>
+
+                <div className="space-y-3">
+                  <Label>Reset times</Label>
+                  <div className="divide-y divide-border rounded-md border border-border">
+                    {limits.map((lim, idx) => (
+                      <div key={`${lim.type}-${lim.scope}`} className="p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">{lim.scope}</span>
+                            <span className="rounded bg-secondary px-1.5 py-0.5 text-xs">
+                              {formatLimitTypeLabel(lim.type)}
+                            </span>
+                          </div>
+                          {lim.optional ? (
+                            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <input
+                                type="checkbox"
+                                checked={lim.enabled}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setLimits((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, enabled: checked } : item
+                                    )
+                                  );
+                                }}
+                              />
+                              Track
+                            </label>
+                          ) : null}
+                        </div>
+
+                        {lim.enabled ? (
+                          <div className="space-y-1">
+                            <Input
+                              type="datetime-local"
+                              value={lim.resetLocal}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setLimits((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, resetLocal: val } : item
+                                  )
+                                );
+                              }}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              {lim.type === "FIVE_HOUR"
+                                ? "Leave empty if this window is currently ready."
+                                : "Enter the next future reset date and time shown in the tool."}
+                            </p>
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {validationError ? (
+                  <p className="text-xs text-destructive">{validationError}</p>
+                ) : null}
+
+                <div className="flex justify-between">
+                  <Button type="button" variant="outline" onClick={() => setStep(2)}>
+                    <ArrowLeft className="size-4" />
+                    Back
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (validateStep3()) {
+                        setConfirmOpen(true);
+                      }
+                    }}
+                  >
+                    {mode === "edit" ? "Save changes" : "Create agent"}
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <ConfirmDialog

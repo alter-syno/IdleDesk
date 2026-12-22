@@ -1,6 +1,8 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import type * as React from "react";
+import { MOTION_SPRING } from "@/Lib/Motion";
 import { cn } from "@/Lib/Utils";
 
 interface SwitchProps extends Omit<React.ComponentProps<"button">, "onChange"> {
@@ -9,6 +11,8 @@ interface SwitchProps extends Omit<React.ComponentProps<"button">, "onChange"> {
 }
 
 function Switch({ checked, onCheckedChange, className, disabled, ...props }: SwitchProps) {
+  const reduced = useReducedMotion();
+
   return (
     <button
       type="button"
@@ -23,11 +27,12 @@ function Switch({ checked, onCheckedChange, className, disabled, ...props }: Swi
       )}
       {...props}
     >
-      <span
-        className={cn(
-          "pointer-events-none block size-4 rounded-full bg-background shadow-xs transition-transform",
-          checked ? "translate-x-4" : "translate-x-0.5"
-        )}
+      <motion.span
+        layout={!reduced}
+        transition={reduced ? { duration: 0 } : MOTION_SPRING.snappy}
+        animate={{ x: checked ? 16 : 2 }}
+        initial={false}
+        className="pointer-events-none block size-4 rounded-full bg-background shadow-xs"
       />
     </button>
   );

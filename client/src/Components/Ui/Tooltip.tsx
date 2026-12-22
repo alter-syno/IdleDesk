@@ -1,7 +1,9 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { POPOVER_VARIANTS } from "@/Lib/Motion";
 import { cn } from "@/Lib/Utils";
 
 interface TooltipProps {
@@ -116,22 +118,30 @@ export function Tooltip({ content, children, side = "top", className }: TooltipP
       }}
     >
       {children}
-      {open && typeof document !== "undefined"
+      {typeof document !== "undefined"
         ? createPortal(
-            <span
-              ref={tipRef}
-              id={tooltipId}
-              role="tooltip"
-              style={{
-                position: "fixed",
-                top: coords?.top ?? -9999,
-                left: coords?.left ?? -9999,
-                visibility: coords ? "visible" : "hidden",
-              }}
-              className="pointer-events-none z-50 w-max max-w-[min(280px,calc(100vw-24px))] rounded-[12px] border border-border bg-popover px-2.5 py-1.5 text-[13px] font-medium text-popover-foreground shadow-md"
-            >
-              {content}
-            </span>,
+            <AnimatePresence>
+              {open ? (
+                <motion.span
+                  ref={tipRef}
+                  id={tooltipId}
+                  role="tooltip"
+                  variants={POPOVER_VARIANTS}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  style={{
+                    position: "fixed",
+                    top: coords?.top ?? -9999,
+                    left: coords?.left ?? -9999,
+                    visibility: coords ? "visible" : "hidden",
+                  }}
+                  className="pointer-events-none z-50 w-max max-w-[min(280px,calc(100vw-24px))] rounded-[12px] border border-border bg-popover px-2.5 py-1.5 text-[13px] font-medium text-popover-foreground shadow-md"
+                >
+                  {content}
+                </motion.span>
+              ) : null}
+            </AnimatePresence>,
             document.body
           )
         : null}
