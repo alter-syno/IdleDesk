@@ -243,7 +243,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       token.email = dbUser.email;
       token.name = dbUser.name;
       token.username = dbUser.username;
-      token.picture = dbUser.image ?? getDefaultAvatarForUser(token.sub);
+      token.picture = dbUser.image ?? "";
       token.profileCompleted = dbUser.profileCompleted;
       return token;
     },
@@ -253,7 +253,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.sub;
         session.user.email = token.email ?? "";
         session.user.name = token.name ?? "";
-        session.user.image = token.picture ?? getDefaultAvatarForUser(token.sub);
+        session.user.image = (token.picture as string | undefined) ?? "";
         (session.user as { username?: string }).username =
           (token.username as string | undefined) ?? "";
         (session.user as { profileCompleted?: boolean }).profileCompleted = Boolean(

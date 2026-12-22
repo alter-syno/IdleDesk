@@ -1,3 +1,4 @@
+import http from "node:http";
 import { expect, test } from "@playwright/test";
 
 const VIEWPORTS = [
@@ -22,7 +23,17 @@ for (const vp of VIEWPORTS) {
     );
     expect(overflow).toBe(false);
 
+    if (vp.width === 1440) {
+      await page.getByRole("button", { name: "I hit my limit" }).click();
+      await expect(page.getByRole("button", { name: "5-hour timer running" })).toBeVisible();
+      await page.screenshot({
+        path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-home-demo.png",
+      });
+    }
+
     await page.goto("/sign-in");
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    await page.getByRole("button", { name: /Sign in with email/i }).click();
     await expect(page.locator("input[type='email']")).toBeVisible();
     await expect(page.locator("input[type='password']")).toBeVisible();
 
@@ -43,4 +54,134 @@ test("unauthenticated API routes return 401", async ({ request }) => {
   expect(agents.status()).toBe(401);
   const notifs = await request.get("/api/notifications");
   expect(notifs.status()).toBe(401);
+});
+
+test("widget token create, cross-origin iframe embed, and revoke flow", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const suffix = Date.now().toString(36);
+  const email = `e2e_${suffix}@example.com`;
+  const username = `e2e_${suffix}`;
+  const password = "e2e-strong-password-123";
+
+  const signUpRes = await page.request.post("/api/auth/sign-up", {
+    headers: {
+      Origin: "http://127.0.0.1:3000",
+      "X-Forwarded-For": `198.51.100.${(Date.now() % 200) + 1}`,
+    },
+    data: {
+      name: "E2E Tester",
+      username,
+      email,
+      password,
+      image: "/Avatars/Female01.svg",
+    },
+  });
+  expect([200, 201]).toContain(signUpRes.status());
+
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: /Sign in with email/i }).click();
+  await page.fill("#signin-email", email);
+  await page.fill("#signin-password", password);
+  await page.click("button[type='submit']");
+  await page.waitForURL("**/dashboard", { timeout: 15000 });
+
+  const createAgentRes = await page.request.post("/api/agents", {
+    headers: { Origin: "http://127.0.0.1:3000" },
+    data: {
+      name: "Claude Code",
+      presetKey: "claude-code",
+      plan: "pro",
+      logoUrl: null,
+      purchaseDate: new Date().toISOString(),
+      limits: [
+        {
+          type: "FIVE_HOUR",
+          scope: "Session",
+          nextResetAt: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
+        },
+      ],
+    },
+  });
+  expect(createAgentRes.status()).toBe(201);
+
+  await page.goto("/dashboard");
+  await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
+  await page.screenshot({
+    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-dashboard-desktop.png",
+  });
+
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Command menu" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.goto("/settings");
+  await expect(page.getByText("Sidebar preview")).toBeVisible({ timeout: 10000 });
+  await page.screenshot({
+    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-settings.png",
+  });
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/dashboard");
+  await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
+  await page.screenshot({
+    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-dashboard-mobile.png",
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto("/embeds");
+  await page.fill("#widget-label", "Notion Sidebar");
+  await page.click("button[type='submit']");
+
+  await page.fill("#reauth-password", password);
+  await page.click("[role='dialog'] button[type='submit']");
+
+  const tokenCode = page.locator("code").first();
+  await expect(tokenCode).toBeVisible({ timeout: 10000 });
+  const token = (await tokenCode.innerText()).trim();
+  expect(token.length).toBeGreaterThan(16);
+
+  await expect(page.locator("iframe[title='Widget live preview']")).toBeVisible();
+  await page.screenshot({
+    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase1-embeds.png",
+    fullPage: true,
+  });
+
+  const embedSrc = `http://127.0.0.1:3000/embed/${encodeURIComponent(token)}?theme=light&size=standard`;
+  const html = `<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#f3f4f6"><h3>External Site (localhost:3456)</h3><iframe src="${embedSrc}" width="340" height="240" style="border:0;border-radius:12px;"></iframe></body></html>`;
+  const extServer = http.createServer((_req, res) => {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(html);
+  });
+  await new Promise<void>((resolve) => extServer.listen(3456, "127.0.0.1", resolve));
+
+  const anonContext = await browser.newContext();
+  const anonPage = await anonContext.newPage();
+  try {
+    await anonPage.goto("http://localhost:3456/");
+    const frame = anonPage.frameLocator("iframe");
+    await expect(frame.getByText("Claude Code")).toBeVisible({ timeout: 10000 });
+    await expect(frame.getByText(/\d+h \d+m|\d+m \d+s/)).toBeVisible();
+    await anonPage.screenshot({
+      path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase1-cross-origin.png",
+    });
+  } finally {
+    await anonContext.close();
+    await new Promise<void>((resolve) => extServer.close(() => resolve()));
+  }
+
+  await page.getByRole("button", { name: "Revoke" }).first().click();
+  await page.fill("#reauth-password", password);
+  await page.click("[role='dialog'] button[type='submit']");
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByText("No widget tokens created yet.")).toBeVisible({ timeout: 10000 });
+
+  const revokedRes = await page.request.get(`/api/widget/${encodeURIComponent(token)}`);
+  expect(revokedRes.status()).toBe(404);
 });

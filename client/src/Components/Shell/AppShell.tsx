@@ -7,6 +7,8 @@ import {
   Loader2,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -14,7 +16,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -23,6 +25,7 @@ import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { CommandMenu } from "@/Components/Shell/CommandMenu";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
+import { UserAvatar } from "@/Components/Shell/UserAvatar";
 import { Button } from "@/Components/Ui/Button";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch, subscribeColdStart } from "@/Lib/Api/BrowserFetch";
@@ -46,13 +49,13 @@ const NAV_ITEMS = [
     href: "/dashboard",
     label: "Dashboard",
     icon: LayoutDashboard,
-    tip: "Live agent cooldowns and ready windows",
+    tip: "Live agent cooldowns and reset rail",
   },
   {
     href: "/agents/new",
-    label: "Add agent",
+    label: "Add timer",
     icon: Plus,
-    tip: "Track a new AI coding assistant",
+    tip: "Add a new agent or timer (Shortcut: N)",
   },
   {
     href: "/notifications",
@@ -76,6 +79,8 @@ const NAV_ITEMS = [
 
 export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -88,6 +93,23 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
   useEffect(() => {
     return subscribeColdStart(setWaking);
   }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+        return;
+      }
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        router.push("/agents/new");
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -130,88 +152,158 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
     await signOut({ callbackUrl: "/sign-in" });
   }
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-3">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between px-2 py-1.5">
-          <Link
-            href="/dashboard"
-            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  function renderSidebar(isCollapsed: boolean, isMobileDrawer: boolean) {
+    return (
+      <div className="flex h-full flex-col justify-between p-2.5">
+        <div className="space-y-3">
+          <div
+            className={cn(
+              "flex items-center px-1.5 py-1",
+              isCollapsed ? "justify-center" : "justify-between"
+            )}
           >
-            <BrandMark />
-          </Link>
+            <Link
+              href="/dashboard"
+              className="rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {isCollapsed ? (
+                <img src="/Brand/IdleDeskMark.svg" alt="Workspace" className="size-6 dark:hidden" />
+              ) : (
+                <BrandMark />
+              )}
+              {isCollapsed ? (
+                <img
+                  src="/Brand/IdleDeskAppIcon.svg"
+                  alt="Workspace"
+                  className="hidden size-6 dark:block"
+                />
+              ) : null}
+            </Link>
+
+            {!isMobileDrawer && !isCollapsed ? (
+              <Tooltip content="Collapse sidebar" side="right">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Collapse sidebar"
+                  onClick={() => setCollapsed(true)}
+                >
+                  <PanelLeftClose className="size-4" />
+                </Button>
+              </Tooltip>
+            ) : null}
+          </div>
+
+          {!isMobileDrawer && isCollapsed ? (
+            <div className="flex justify-center">
+              <Tooltip content="Expand sidebar" side="right">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Expand sidebar"
+                  onClick={() => setCollapsed(false)}
+                >
+                  <PanelLeftOpen className="size-4" />
+                </Button>
+              </Tooltip>
+            </div>
+          ) : null}
+
+          <nav aria-label="Primary navigation" className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active =
+                pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+              return (
+                <Tooltip key={item.href} content={item.tip} side="right" className="w-full">
+                  <Link
+                    href={item.href}
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label={item.label}
+                    className={cn(
+                      "relative flex w-full items-center rounded-[12px] py-2 text-[14px] transition-colors",
+                      isCollapsed ? "justify-center px-2" : "justify-between px-2.5",
+                      active
+                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground border border-border"
+                        : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground"
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="size-4 shrink-0" />
+                      {!isCollapsed ? <span>{item.label}</span> : null}
+                    </span>
+                    {item.href === "/notifications" && unreadCount > 0 ? (
+                      isCollapsed ? (
+                        <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                      ) : (
+                        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[13px] font-semibold text-primary-foreground">
+                          {unreadCount}
+                        </span>
+                      )
+                    ) : null}
+                  </Link>
+                </Tooltip>
+              );
+            })}
+          </nav>
         </div>
 
-        <nav aria-label="Primary navigation" className="space-y-0.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              pathname === item.href ||
-              (item.href !== "/dashboard" && pathname.startsWith(item.href));
-            return (
-              <Tooltip key={item.href} content={item.tip} side="right" className="w-full">
-                <Link
-                  href={item.href}
-                  onClick={() => setDrawerOpen(false)}
-                  className={cn(
-                    "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors",
-                    active
-                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-2xs"
-                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
-                  )}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="size-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.href === "/notifications" && unreadCount > 0 ? (
-                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#5BB8FF] px-1.5 py-0.5 text-[11px] font-semibold text-black">
-                      {unreadCount}
-                    </span>
-                  ) : null}
-                </Link>
-              </Tooltip>
-            );
-          })}
-        </nav>
-      </div>
-
-      <div className="space-y-2 border-t border-sidebar-border pt-3">
-        <Link
-          href="/settings"
-          onClick={() => setDrawerOpen(false)}
-          className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-sidebar-accent/60"
-        >
-          <img
-            src={user.image}
-            alt={user.name}
-            className="size-8 shrink-0 rounded-full border border-border object-cover bg-muted"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-          </div>
-        </Link>
-        <Tooltip content="Sign out of your current session" side="right" className="w-full">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start text-muted-foreground hover:text-foreground"
-            onClick={() => setLogoutConfirmOpen(true)}
+        <div className="space-y-1.5 border-t border-sidebar-border pt-2.5">
+          <Tooltip
+            content={isCollapsed ? `${user.name} (${user.email})` : "Open profile settings"}
+            side="right"
+            className="w-full"
           >
-            <LogOut className="size-4" />
-            Sign out
-          </Button>
-        </Tooltip>
+            <Link
+              href="/settings"
+              onClick={() => setDrawerOpen(false)}
+              className={cn(
+                "flex w-full items-center rounded-[12px] py-1.5 transition-colors hover:bg-sidebar-accent/70",
+                isCollapsed ? "justify-center px-1" : "gap-2.5 px-2"
+              )}
+            >
+              <UserAvatar name={user.name} image={user.image} size="md" />
+              {!isCollapsed ? (
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-medium text-foreground">{user.name}</p>
+                  <p className="truncate text-[13px] text-muted-foreground">{user.email}</p>
+                </div>
+              ) : null}
+            </Link>
+          </Tooltip>
+          <Tooltip content="Sign out of your current session" side="right" className="w-full">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Sign out"
+              className={cn(
+                "w-full text-muted-foreground hover:text-foreground",
+                isCollapsed ? "justify-center px-2" : "justify-start"
+              )}
+              onClick={() => setLogoutConfirmOpen(true)}
+            >
+              <LogOut className="size-4 shrink-0" />
+              {!isCollapsed ? <span>Sign out</span> : null}
+            </Button>
+          </Tooltip>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="hidden w-60 shrink-0 border-r border-sidebar-border bg-sidebar md:block">
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      <aside
+        className={cn(
+          "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-150 md:block",
+          collapsed ? "w-16" : "w-56"
+        )}
+      >
+        <div className="sticky top-0 h-screen">{renderSidebar(collapsed, false)}</div>
       </aside>
 
       <AnimatePresence>
@@ -236,18 +328,18 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 type="button"
                 aria-label="Close navigation"
                 onClick={() => setDrawerOpen(false)}
-                className="absolute top-3 right-3 rounded-md p-1 text-muted-foreground hover:text-foreground"
+                className="absolute top-3 right-3 rounded-[8px] p-1 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-4" />
               </button>
-              {sidebarContent}
+              {renderSidebar(false, true)}
             </motion.aside>
           </div>
         ) : null}
       </AnimatePresence>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur-xs">
+        <header className="sticky top-0 z-30 flex h-12 items-center justify-between border-b border-border bg-background px-4">
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -259,7 +351,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
             >
               <Menu className="size-4" />
             </Button>
-            <Tooltip content="Quick jump to pages and actions (Ctrl+K)" side="bottom">
+            <Tooltip content="Quick jump to commands and actions (Ctrl+K)" side="bottom">
               <Button
                 type="button"
                 variant="outline"
@@ -269,7 +361,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
               >
                 <Search className="size-3.5" />
                 <span className="hidden sm:inline">Search commands...</span>
-                <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] sm:inline">
+                <kbd className="hidden rounded border border-border bg-secondary px-1.5 py-0.5 text-[13px] sm:inline">
                   Ctrl+K
                 </kbd>
               </Button>
@@ -282,9 +374,9 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 content="Free-tier backend is waking up; first request may take up to 70s."
                 side="bottom"
               >
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-[12px] border border-border bg-secondary px-2.5 py-1 text-[13px] text-muted-foreground">
                   <Loader2 className="size-3 animate-spin" />
-                  Waking the server...
+                  Waking the server
                 </span>
               </Tooltip>
             ) : null}
@@ -292,15 +384,24 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
               <Link
                 href="/notifications"
                 aria-label="Notifications"
-                className="relative inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="relative inline-flex size-8 items-center justify-center rounded-[12px] text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <Bell className="size-4" />
                 {unreadCount > 0 ? (
-                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#5BB8FF]" />
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
                 ) : null}
               </Link>
             </Tooltip>
             <ThemeSwitch />
+            <Tooltip content="Account settings" side="bottom">
+              <Link
+                href="/settings"
+                aria-label="Profile settings"
+                className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <UserAvatar name={user.name} image={user.image} size="sm" />
+              </Link>
+            </Tooltip>
           </div>
         </header>
 

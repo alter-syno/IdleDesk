@@ -8,6 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
+import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
@@ -108,18 +109,18 @@ export function CompleteProfileModal({ user, cloudinaryEnabled }: CompleteProfil
       role="dialog"
       aria-modal="true"
       aria-labelledby="complete-profile-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.97, y: 6 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.18 }}
-        className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl"
+        className="w-full max-w-md rounded-[20px] border border-border bg-card p-6 shadow-xl"
       >
         <div className="mb-5 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-              <Sparkles className="size-3 text-[#5BB8FF]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[13px] font-medium text-muted-foreground">
+              <Sparkles className="size-3 text-primary" />
               Step {step} of 3
             </span>
             <Tooltip content="All fields are required so you can sign in with either Google or your password and receive personalized alerts.">
@@ -142,7 +143,7 @@ export function CompleteProfileModal({ user, cloudinaryEnabled }: CompleteProfil
               <div
                 key={idx}
                 className={`h-1 rounded-full transition-colors ${
-                  idx <= step ? "bg-[#5BB8FF]" : "bg-muted"
+                  idx <= step ? "bg-primary" : "bg-muted"
                 }`}
               />
             ))}
@@ -258,10 +259,10 @@ export function CompleteProfileModal({ user, cloudinaryEnabled }: CompleteProfil
                   <button
                     type="button"
                     onClick={() => setImage(user.image)}
-                    className={`flex w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-colors ${
+                    className={`flex w-full items-center gap-3 rounded-[12px] border p-2.5 text-left transition-colors ${
                       image === user.image
-                        ? "border-[#5BB8FF] bg-secondary/70 ring-1 ring-[#5BB8FF]"
-                        : "border-border hover:bg-muted/40"
+                        ? "border-primary bg-accent ring-1 ring-primary"
+                        : "border-border hover:bg-secondary/60"
                     }`}
                   >
                     <img
@@ -278,16 +279,19 @@ export function CompleteProfileModal({ user, cloudinaryEnabled }: CompleteProfil
                       </p>
                     </div>
                     {image === user.image ? (
-                      <CheckCircle2 className="size-4 shrink-0 text-[#5BB8FF]" />
+                      <CheckCircle2 className="size-4 shrink-0 text-primary" />
                     ) : null}
                   </button>
                 ) : null}
 
-                <AvatarPicker
+                <ProfilePictureEditor
+                  name={name || username || user.email}
                   value={image}
                   onChange={setImage}
                   cloudinaryEnabled={cloudinaryEnabled}
                 />
+
+                <AvatarPicker value={image} onChange={setImage} cloudinaryEnabled={false} />
               </div>
 
               {error ? <p className="text-xs text-destructive">{error}</p> : null}

@@ -339,7 +339,7 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                     onClick={() => handleSelectPreset(preset.key)}
                     className={`flex items-center gap-3 rounded-md border p-3 text-left transition-colors ${
                       presetKey === preset.key
-                        ? "border-[#5BB8FF] bg-accent/50 ring-1 ring-[#5BB8FF]"
+                        ? "border-primary bg-accent ring-1 ring-primary"
                         : "border-border hover:bg-muted/50"
                     }`}
                   >
@@ -361,7 +361,7 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                       onClick={() => handleSelectPlan(plan.key)}
                       className={`rounded-md border px-3 py-2 text-left text-sm transition-colors ${
                         planKey === plan.key
-                          ? "border-[#5BB8FF] bg-accent/50 font-medium ring-1 ring-[#5BB8FF]"
+                          ? "border-primary bg-accent font-medium ring-1 ring-primary"
                           : "border-border hover:bg-muted/50"
                       }`}
                     >

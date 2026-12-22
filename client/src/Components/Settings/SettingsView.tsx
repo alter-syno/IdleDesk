@@ -1,15 +1,17 @@
 "use client";
 
-import { signOut } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { ReauthDialog } from "@/Components/Dialogs/ReauthDialog";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
+import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
+import { Skeleton } from "@/Components/Ui/Skeleton";
 import { Switch } from "@/Components/Ui/Switch";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import type { Preferences } from "@/Types/Contract";
@@ -23,6 +25,7 @@ interface ProfileState {
 }
 
 export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean }) {
+  const { update } = useSession();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<ProfileState>({
     email: "",
@@ -95,6 +98,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         } | null;
         throw new Error(err?.error?.message ?? "Failed to update profile");
       }
+      await update();
       toast.success("Profile updated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update profile");
@@ -169,7 +173,13 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   }
 
   if (loading) {
-    return <div className="h-64 animate-pulse rounded-lg border border-border bg-muted/40" />;
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <Skeleton className="h-8 w-36" />
+        <Skeleton className="h-72 w-full rounded-[20px]" />
+        <Skeleton className="h-64 w-full rounded-[20px]" />
+      </div>
+    );
   }
 
   return (
@@ -213,12 +223,18 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
           <Input id="settings-email" value={profile.email} disabled />
         </div>
 
-        <div className="space-y-2">
-          <Label>Choose a picture</Label>
-          <AvatarPicker
+        <div className="space-y-3">
+          <Label>Profile picture</Label>
+          <ProfilePictureEditor
+            name={profile.name || profile.username}
             value={profile.image}
             onChange={(image) => setProfile((prev) => ({ ...prev, image }))}
             cloudinaryEnabled={cloudinaryEnabled}
+          />
+          <AvatarPicker
+            value={profile.image}
+            onChange={(image) => setProfile((prev) => ({ ...prev, image }))}
+            cloudinaryEnabled={false}
           />
         </div>
 

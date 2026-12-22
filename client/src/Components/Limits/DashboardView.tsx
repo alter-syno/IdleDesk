@@ -1,14 +1,26 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Info, Play, Plus, RefreshCw } from "lucide-react";
-import { motion } from "motion/react";
+import {
+  AlertCircle,
+  Bell,
+  BellOff,
+  Check,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { ResetRail, type RailTarget } from "@/Components/Limits/ResetRail";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
+import { Skeleton } from "@/Components/Ui/Skeleton";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import {
@@ -18,7 +30,7 @@ import {
   isSoon,
   isTodayInTimezone,
 } from "@/Lib/Limits/Format";
-import type { Agent, Limit, Preferences } from "@/Types/Contract";
+import type { Agent, Limit, Notification, NotificationsPage, Preferences } from "@/Types/Contract";
 
 interface FlattenedLimit {
   agent: Agent;
@@ -38,7 +50,9 @@ const DEFAULT_PREFS: Preferences = {
 };
 
 export function DashboardView() {
+  const router = useRouter();
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,17 +63,21 @@ export function DashboardView() {
   async function loadData() {
     setError(null);
     try {
-      const [agentsRes, prefsRes] = await Promise.all([
+      const [agentsRes, prefsRes, notifsRes] = await Promise.all([
         apiFetch("/api/agents"),
         apiFetch("/api/preferences"),
+        apiFetch("/api/notifications"),
       ]);
       if (!agentsRes.ok) {
         throw new Error("Could not load agents");
       }
-      const agentsData = (await agentsRes.json()) as Agent[];
-      setAgents(agentsData);
+      setAgents((await agentsRes.json()) as Agent[]);
       if (prefsRes.ok) {
         setPrefs((await prefsRes.json()) as Preferences);
+      }
+      if (notifsRes.ok) {
+        const page = (await notifsRes.json()) as NotificationsPage;
+        setNotifications(page.items.slice(0, 4));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
@@ -72,9 +90,10 @@ export function DashboardView() {
     let active = true;
     async function init() {
       try {
-        const [agentsRes, prefsRes] = await Promise.all([
+        const [agentsRes, prefsRes, notifsRes] = await Promise.all([
           apiFetch("/api/agents"),
           apiFetch("/api/preferences"),
+          apiFetch("/api/notifications"),
         ]);
         if (!agentsRes.ok) {
           throw new Error("Could not load agents");
@@ -86,6 +105,10 @@ export function DashboardView() {
           const prefsData = (await prefsRes.json()) as Preferences;
           if (active) setPrefs(prefsData);
         }
+        if (notifsRes.ok) {
+          const page = (await notifsRes.json()) as NotificationsPage;
+          if (active) setNotifications(page.items.slice(0, 4));
+        }
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : "Failed to load dashboard");
@@ -94,7 +117,7 @@ export function DashboardView() {
         if (active) setLoading(false);
       }
     }
-    init();
+    void init();
     return () => {
       active = false;
     };
@@ -105,7 +128,7 @@ export function DashboardView() {
     return () => clearInterval(timer);
   }, []);
 
-  const { readyItems, coolingItems } = useMemo(() => {
+  const { readyItems, coolingItems, statusHeadline } = useMemo(() => {
     const ready: FlattenedLimit[] = [];
     const cooling: FlattenedLimit[] = [];
 
@@ -131,7 +154,17 @@ export function DashboardView() {
       return aTime - bTime;
     });
 
-    return { readyItems: ready, coolingItems: cooling };
+    let headline = "Add an agent to start tracking reset windows.";
+    if (ready.length > 0) {
+      headline = `${ready[0].agent.name} (${ready[0].limit.scope}) is available now.`;
+    } else if (cooling.length > 0) {
+      headline = `${cooling[0].agent.name} (${cooling[0].limit.scope}) frees up next in ${formatCountdown(
+        cooling[0].limit.nextResetAt,
+        nowMs
+      )}.`;
+    }
+
+    return { readyItems: ready, coolingItems: cooling, statusHeadline: headline };
   }, [agents, nowMs]);
 
   async function handleStartConfirm() {
@@ -162,20 +195,98 @@ export function DashboardView() {
     }
   }
 
+  async function handleToggleAlerts(agent: Agent, limit: Limit) {
+    try {
+      const res = await apiFetch(
+        `/api/agents/${encodeURIComponent(agent.id)}/limits/${encodeURIComponent(limit.id)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nextResetAt: limit.nextResetAt,
+            alertsEnabled: !limit.alertsEnabled,
+          }),
+        }
+      );
+      if (!res.ok) throw new Error("Could not update alert setting");
+      const updated = (await res.json()) as Agent;
+      setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      toast.success(!limit.alertsEnabled ? "Alerts enabled" : "Alerts muted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update alert");
+    }
+  }
+
+  async function handleDeleteWithUndo(agent: Agent) {
+    const snapshot = agent;
+    setAgents((prev) => prev.filter((item) => item.id !== agent.id));
+
+    let undone = false;
+    const timer = setTimeout(async () => {
+      if (undone) return;
+      try {
+        const res = await apiFetch(`/api/agents/${encodeURIComponent(agent.id)}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) throw new Error("Delete failed");
+      } catch {
+        setAgents((prev) => [snapshot, ...prev]);
+        toast.error(`Could not delete ${snapshot.name}. Restored.`);
+      }
+    }, 5000);
+
+    toast(`${agent.name} deleted`, {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          undone = true;
+          clearTimeout(timer);
+          setAgents((prev) => [snapshot, ...prev]);
+          toast.success(`Restored ${snapshot.name}`);
+        },
+      },
+    });
+  }
+
+  async function handleMarkNotifRead(id: string) {
+    try {
+      const res = await apiFetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
+        method: "POST",
+      });
+      if (!res.ok) return;
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n))
+      );
+    } catch {}
+  }
+
+  function handleRailSelect(target: RailTarget) {
+    const isReady =
+      target.limit.status === "READY" ||
+      !target.limit.nextResetAt ||
+      new Date(target.limit.nextResetAt).getTime() <= nowMs;
+    if (target.limit.type === "FIVE_HOUR" && isReady) {
+      setStartTarget(target);
+      return;
+    }
+    router.push(`/agents/${encodeURIComponent(target.agent.id)}`);
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div className="h-7 w-40 animate-pulse rounded bg-muted" />
-          <div className="h-8 w-28 animate-pulse rounded bg-muted" />
+          <div className="space-y-2">
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <Skeleton className="h-9 w-28" />
         </div>
+        <Skeleton className="h-44 w-full rounded-[20px]" />
         <div className="space-y-2">
-          {[1, 2, 3, 4].map((row) => (
-            <div
-              key={row}
-              className="h-14 animate-pulse rounded-md border border-border bg-muted/40"
-            />
-          ))}
+          <Skeleton className="h-14 w-full rounded-[12px]" />
+          <Skeleton className="h-14 w-full rounded-[12px]" />
+          <Skeleton className="h-14 w-full rounded-[12px]" />
         </div>
       </div>
     );
@@ -183,9 +294,12 @@ export function DashboardView() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-border bg-card p-6 text-center">
+      <div className="rounded-[20px] border border-border bg-card p-6 text-center">
         <AlertCircle className="mx-auto size-6 text-destructive" />
-        <p className="mt-2 text-sm font-medium">{error}</p>
+        <p className="mt-2 text-[14px] font-medium">{error}</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          Check your connection or retry loading your agent timers.
+        </p>
         <Button type="button" variant="outline" size="sm" className="mt-4" onClick={loadData}>
           <RefreshCw className="size-3.5" />
           Retry
@@ -196,146 +310,94 @@ export function DashboardView() {
 
   if (agents.length === 0) {
     return (
-      <div className="rounded-lg border border-border bg-card p-8 text-center">
-        <h1 className="text-lg font-semibold">No agents tracked yet</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Add your first AI coding agent to track limit resets and receive alerts.
-        </p>
-        <Link href="/agents/new" className="mt-4 inline-flex">
-          <Button>
-            <Plus className="size-4" />
-            Add agent
-          </Button>
-        </Link>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
+            <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
+          </div>
+          <Link href="/agents/new">
+            <Button size="sm">
+              <Plus className="size-4" />
+              Add timer
+            </Button>
+          </Link>
+        </div>
+
+        <ResetRail
+          agents={[]}
+          nowMs={nowMs}
+          timezone={prefs.timezone}
+          soonMinutes={prefs.soonMinutes}
+        />
+
+        <div className="rounded-[20px] border border-border bg-card p-8 text-center">
+          <h2 className="text-[16px] font-semibold">No agents tracked yet</h2>
+          <p className="mt-1 text-[14px] text-muted-foreground">
+            Your active 5-hour, weekly, and monthly timers will appear here once added. Press N
+            anytime to add one.
+          </p>
+          <Link href="/agents/new" className="mt-4 inline-flex">
+            <Button>
+              <Plus className="size-4" />
+              Add your first agent
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }
+
+  const allTimers = [...readyItems, ...coolingItems];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Live reset timers ordered soonest first ({prefs.timezone}).
-          </p>
+          <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
+          <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
         </div>
-        <Link href="/agents/new">
-          <Button size="sm">
-            <Plus className="size-4" />
-            Add agent
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Tooltip content="Press N anywhere to add a new timer">
+            <Link href="/agents/new">
+              <Button size="sm">
+                <Plus className="size-4" />
+                Add timer
+              </Button>
+            </Link>
+          </Tooltip>
+        </div>
       </div>
 
-      <section aria-labelledby="available-heading" className="space-y-2">
-        <div className="flex items-center gap-1.5">
-          <h2
-            id="available-heading"
-            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            Available now ({readyItems.length})
-          </h2>
-          <Tooltip content="Limits that are ready to use or waiting for you to start a 5-hour window.">
-            <Info className="size-3.5 text-muted-foreground" />
-          </Tooltip>
-        </div>
+      <ResetRail
+        agents={agents}
+        nowMs={nowMs}
+        timezone={prefs.timezone}
+        soonMinutes={prefs.soonMinutes}
+        onSelectLimit={handleRailSelect}
+      />
 
-        {readyItems.length === 0 ? (
-          <div className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-            No limits are currently idle.
+      <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+        <section aria-labelledby="timers-heading" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 id="timers-heading" className="text-[16px] font-semibold">
+              Timers ({allTimers.length})
+            </h2>
+            <span className="text-[13px] text-muted-foreground">{prefs.timezone}</span>
           </div>
-        ) : (
-          <div className="divide-y divide-border rounded-lg border border-border bg-card">
-            {readyItems.map(({ agent, limit }) => (
-              <motion.div
-                layout
-                key={limit.id}
-                transition={{ duration: 0.18 }}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <AgentLogo
-                    name={agent.name}
-                    logoUrl={agent.logoUrl}
-                    presetKey={agent.presetKey}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/agents/${agent.id}`}
-                        className="truncate text-sm font-medium hover:underline"
-                      >
-                        {agent.name}
-                      </Link>
-                      <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
-                      <Badge variant="ready">Ready</Badge>
-                    </div>
-                    <p className="truncate text-xs text-muted-foreground">{limit.scope}</p>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  {limit.type === "FIVE_HOUR" ? (
-                    <Tooltip content="Start the 5-hour cooldown timer from right now">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setStartTarget({ agent, limit })}
-                      >
-                        <Play className="size-3.5" />
-                        Start window
-                      </Button>
-                    </Tooltip>
-                  ) : null}
-                  <Tooltip content={`Open ${agent.name} details`}>
-                    <Link
-                      href={`/agents/${agent.id}`}
-                      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                      aria-label={`View ${agent.name}`}
-                    >
-                      <ArrowRight className="size-4" />
-                    </Link>
-                  </Tooltip>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="cooling-heading" className="space-y-2">
-        <div className="flex items-center gap-1.5">
-          <h2
-            id="cooling-heading"
-            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            Cooling down ({coolingItems.length})
-          </h2>
-          <Tooltip content="Active cooldowns ordered by soonest reset time.">
-            <Info className="size-3.5 text-muted-foreground" />
-          </Tooltip>
-        </div>
-
-        {coolingItems.length === 0 ? (
-          <div className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-            All tracked limits are available.
-          </div>
-        ) : (
-          <div className="divide-y divide-border rounded-lg border border-border bg-card">
-            {coolingItems.map(({ agent, limit }) => {
+          <div className="divide-y divide-border rounded-[20px] border border-border bg-card overflow-hidden">
+            {allTimers.map(({ agent, limit }) => {
+              const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
+              const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
               const threshold = prefs.soonMinutes[limit.type] ?? 30;
-              const soon = isSoon(limit.nextResetAt, nowMs, threshold);
-              const today = isTodayInTimezone(limit.nextResetAt, nowMs, prefs.timezone);
+              const soon = !isReady && isSoon(limit.nextResetAt, nowMs, threshold);
+              const today = !isReady && isTodayInTimezone(limit.nextResetAt, nowMs, prefs.timezone);
 
               return (
-                <motion.div
-                  layout
+                <div
                   key={limit.id}
-                  transition={{ duration: 0.18 }}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-secondary/40"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <AgentLogo
@@ -348,41 +410,133 @@ export function DashboardView() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
                           href={`/agents/${agent.id}`}
-                          className="truncate text-sm font-medium hover:underline"
+                          className="truncate text-[14px] font-medium hover:underline"
                         >
                           {agent.name}
                         </Link>
                         <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
+                        {isReady ? <Badge variant="ready">Ready</Badge> : null}
                         {soon ? <Badge variant="soon">Soon</Badge> : null}
                         {today ? <Badge variant="outline">Today</Badge> : null}
                       </div>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {limit.scope} · Resets{" "}
-                        {formatLocalDateTime(limit.nextResetAt, prefs.timezone)}
+                      <p className="truncate text-[13px] text-muted-foreground">
+                        {limit.scope}
+                        {!isReady
+                          ? ` · Resets ${formatLocalDateTime(limit.nextResetAt, prefs.timezone)}`
+                          : " · Available now"}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm font-medium tabular-nums">
-                      {formatCountdown(limit.nextResetAt, nowMs)}
-                    </span>
-                    <Tooltip content={`Open ${agent.name} details`}>
+                  <div className="flex items-center gap-1.5">
+                    {!isReady ? (
+                      <span
+                        className={`mr-1 text-[14px] font-semibold tabular-nums ${
+                          soon ? "text-soon" : "text-foreground"
+                        }`}
+                      >
+                        {formatCountdown(limit.nextResetAt, nowMs)}
+                      </span>
+                    ) : null}
+
+                    {limit.type === "FIVE_HOUR" && isReady ? (
+                      <Tooltip content="Start 5-hour window">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => setStartTarget({ agent, limit })}
+                        >
+                          <Play className="size-3" />
+                          Start
+                        </Button>
+                      </Tooltip>
+                    ) : null}
+
+                    <Tooltip content={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}
+                        onClick={() => handleToggleAlerts(agent, limit)}
+                      >
+                        {limit.alertsEnabled ? (
+                          <Bell className="size-3.5 text-primary" />
+                        ) : (
+                          <BellOff className="size-3.5 text-muted-foreground" />
+                        )}
+                      </Button>
+                    </Tooltip>
+
+                    <Tooltip content={`Edit ${agent.name}`}>
                       <Link
                         href={`/agents/${agent.id}`}
-                        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                        aria-label={`View ${agent.name}`}
+                        aria-label={`Edit ${agent.name}`}
+                        className="inline-flex size-7 items-center justify-center rounded-[8px] text-muted-foreground hover:bg-secondary hover:text-foreground"
                       >
-                        <ArrowRight className="size-4" />
+                        <Pencil className="size-3.5" />
                       </Link>
                     </Tooltip>
+
+                    <Tooltip content={`Delete ${agent.name} (undo available)`}>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`Delete ${agent.name}`}
+                        onClick={() => handleDeleteWithUndo(agent)}
+                      >
+                        <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
+                      </Button>
+                    </Tooltip>
                   </div>
-                </motion.div>
+                </div>
               );
             })}
           </div>
-        )}
-      </section>
+        </section>
+
+        <aside aria-label="Notifications panel" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[16px] font-semibold">Alerts</h2>
+            <Link href="/notifications" className="text-[13px] text-primary hover:underline">
+              View all
+            </Link>
+          </div>
+          <div className="rounded-[20px] border border-border bg-card divide-y divide-border overflow-hidden">
+            {notifications.length === 0 ? (
+              <div className="p-4 text-[13px] text-muted-foreground">
+                No alerts yet. Reset, Soon, and Today notifications will appear here.
+              </div>
+            ) : (
+              notifications.map((n) => (
+                <div key={n.id} className="flex items-start justify-between gap-2 p-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] text-foreground">{n.message}</p>
+                    <p className="mt-0.5 text-[13px] text-muted-foreground">
+                      {formatLocalDateTime(n.createdAt, prefs.timezone)}
+                    </p>
+                  </div>
+                  {!n.readAt ? (
+                    <Tooltip content="Mark as read">
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label="Mark notification read"
+                        onClick={() => handleMarkNotifRead(n.id)}
+                      >
+                        <Check className="size-3.5" />
+                      </Button>
+                    </Tooltip>
+                  ) : null}
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
+      </div>
 
       <ConfirmDialog
         open={Boolean(startTarget)}

@@ -33,7 +33,7 @@ export function Tooltip({ content, children, side = "top", className }: TooltipP
         <span
           role="tooltip"
           className={cn(
-            "pointer-events-none absolute z-50 w-max max-w-56 rounded-md border border-border bg-popover px-2.5 py-1 text-[11px] font-medium text-popover-foreground shadow-sm",
+            "pointer-events-none absolute z-50 w-max max-w-56 rounded-[12px] border border-border bg-popover px-2.5 py-1 text-[13px] font-medium text-popover-foreground shadow-md",
             SIDE_CLASSES[side]
           )}
         >

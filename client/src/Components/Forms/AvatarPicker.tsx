@@ -96,7 +96,7 @@ export function AvatarPicker({ value, onChange, cloudinaryEnabled }: AvatarPicke
               className={cn(
                 "relative flex aspect-square items-center justify-center overflow-hidden rounded-md border bg-muted/40 p-1 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selected
-                  ? "border-[#5BB8FF] ring-2 ring-[#5BB8FF]"
+                  ? "border-primary ring-2 ring-primary"
                   : "border-border hover:border-foreground/40"
               )}
             >

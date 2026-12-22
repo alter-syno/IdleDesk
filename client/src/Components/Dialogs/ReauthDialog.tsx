@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
+import { GoogleIcon } from "@/Components/Shell/GoogleIcon";
 import { Button } from "@/Components/Ui/Button";
 import { Label } from "@/Components/Ui/Label";
 
@@ -27,12 +28,14 @@ export function ReauthDialog({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [needsGoogleRedirect, setNeedsGoogleRedirect] = useState(false);
 
   function handleClose(nextOpen: boolean) {
     if (!nextOpen) {
       setPassword("");
       setError(null);
       setLoading(false);
+      setNeedsGoogleRedirect(false);
     }
     onOpenChange(nextOpen);
   }
@@ -45,12 +48,15 @@ export function ReauthDialog({
       const response = await fetch("/api/auth/reauth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify(hasPassword ? { password } : {}),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as {
           error?: { message?: string };
         } | null;
+        if (!hasPassword) {
+          setNeedsGoogleRedirect(true);
+        }
         setError(data?.error?.message ?? "Authentication failed");
         setLoading(false);
         return;
@@ -60,6 +66,35 @@ export function ReauthDialog({
     } catch {
       setError("Could not verify your identity");
     } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleSessionConfirm() {
+    setError(null);
+    setLoading(true);
+    try {
+      const response = await fetch("/api/auth/reauth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        setNeedsGoogleRedirect(true);
+        setError(
+          data?.error?.message ??
+            "Your Google session is older than 5 minutes. Sign in with Google again."
+        );
+        setLoading(false);
+        return;
+      }
+      await onVerified(undefined);
+      handleClose(false);
+    } catch {
+      setError("Could not verify your Google session");
       setLoading(false);
     }
   }
@@ -126,18 +161,34 @@ export function ReauthDialog({
             ) : (
               <div className="mt-4 space-y-3">
                 <p className="text-xs text-muted-foreground">
-                  Sign in again with Google to refresh your session, then retry this action.
+                  {needsGoogleRedirect
+                    ? "Sign in again with Google to refresh your session, then retry this action."
+                    : "Confirm using your recent Google sign-in session."}
                 </p>
+                {error ? <p className="text-xs text-destructive">{error}</p> : null}
                 <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => handleClose(false)}>
-                    Cancel
-                  </Button>
                   <Button
                     type="button"
-                    onClick={() => signIn("google", { callbackUrl: window.location.href })}
+                    variant="outline"
+                    disabled={loading}
+                    onClick={() => handleClose(false)}
                   >
-                    Continue with Google
+                    Cancel
                   </Button>
+                  {needsGoogleRedirect ? (
+                    <Button
+                      type="button"
+                      className="gap-2"
+                      onClick={() => signIn("google", { callbackUrl: window.location.href })}
+                    >
+                      <GoogleIcon className="size-4" />
+                      Continue with Google
+                    </Button>
+                  ) : (
+                    <Button type="button" disabled={loading} onClick={handleGoogleSessionConfirm}>
+                      {loading ? "Verifying..." : "Confirm"}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}

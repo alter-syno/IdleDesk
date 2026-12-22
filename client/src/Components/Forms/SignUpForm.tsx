@@ -159,7 +159,7 @@ export function SignUpForm({
         <p className="text-sm text-muted-foreground">Set up your workspace in 3 quick steps.</p>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
+      <div className="rounded-[20px] border border-border bg-card p-6 space-y-4">
         {googleEnabled ? (
           <>
             <Tooltip content="Creates your account automatically and opens a quick profile setup.">
@@ -175,9 +175,7 @@ export function SignUpForm({
             </Tooltip>
             <div className="relative flex items-center py-1">
               <div className="flex-grow border-t border-border" />
-              <span className="mx-3 text-[11px] uppercase tracking-wider text-muted-foreground">
-                or step setup
-              </span>
+              <span className="mx-3 text-[13px] text-muted-foreground">or step setup</span>
               <div className="flex-grow border-t border-border" />
             </div>
           </>
@@ -186,7 +184,7 @@ export function SignUpForm({
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-medium text-foreground">
-              <Sparkles className="size-3.5 text-[#5BB8FF]" />
+              <Sparkles className="size-3.5 text-primary" />
               Step {step} of 3
             </span>
             <span>{step === 1 ? "Account" : step === 2 ? "Security" : "Avatar"}</span>
@@ -196,7 +194,7 @@ export function SignUpForm({
               <div
                 key={idx}
                 className={`h-1 rounded-full transition-colors ${
-                  idx <= step ? "bg-[#5BB8FF]" : "bg-muted"
+                  idx <= step ? "bg-primary" : "bg-muted"
                 }`}
               />
             ))}

@@ -113,7 +113,7 @@ export function NotificationsView() {
                     </Badge>
                     <Badge>{formatLimitTypeLabel(item.type)}</Badge>
                     {unread ? (
-                      <span className="size-2 rounded-full bg-[#5BB8FF]" aria-label="Unread" />
+                      <span className="size-2 rounded-full bg-primary" aria-label="Unread" />
                     ) : null}
                   </div>
                   <p className="text-sm text-foreground">{item.message}</p>

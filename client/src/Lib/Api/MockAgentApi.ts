@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type {
   Agent,
   CreateAgentInput,
@@ -21,8 +24,14 @@ interface UserMockStore {
   agents: Agent[];
   notifications: Notification[];
   preferences: Preferences;
-  widgets: Array<Widget & { token: string }>;
+  widgets: Array<Widget & { tokenHash: string }>;
   recipient: UpdateRecipientInput | null;
+}
+
+const MOCK_STORE_PATH = path.join(os.tmpdir(), "idledesk-mock-store.json");
+
+function hashWidgetToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
 }
 
 const PRESETS: Preset[] = [
@@ -238,8 +247,42 @@ const globalStore = globalThis as typeof globalThis & {
 function getStores(): Map<string, UserMockStore> {
   if (!globalStore.__mockAgentStores) {
     globalStore.__mockAgentStores = new Map();
+    try {
+      if (fs.existsSync(MOCK_STORE_PATH)) {
+        const raw = JSON.parse(fs.readFileSync(MOCK_STORE_PATH, "utf8")) as Record<
+          string,
+          UserMockStore
+        >;
+        for (const [k, v] of Object.entries(raw)) {
+          globalStore.__mockAgentStores.set(k, v);
+        }
+      }
+    } catch {}
   }
   return globalStore.__mockAgentStores;
+}
+
+function saveStores(): void {
+  try {
+    const obj = Object.fromEntries(getStores().entries());
+    fs.writeFileSync(MOCK_STORE_PATH, JSON.stringify(obj), "utf8");
+  } catch {}
+}
+
+function refreshStoresFromDisk(): void {
+  try {
+    if (fs.existsSync(MOCK_STORE_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(MOCK_STORE_PATH, "utf8")) as Record<
+        string,
+        UserMockStore
+      >;
+      const map = getStores();
+      map.clear();
+      for (const [k, v] of Object.entries(raw)) {
+        map.set(k, v);
+      }
+    }
+  } catch {}
 }
 
 function futureIso(minutesFromNow: number): string {
@@ -270,14 +313,7 @@ function createInitialStore(): UserMockStore {
     agents,
     notifications,
     preferences,
-    widgets: [
-      {
-        id: "widget_demo_1",
-        label: "Desktop Widget",
-        createdAt: pastIso(1440),
-        token: "demo-widget-token",
-      },
-    ],
+    widgets: [],
     recipient: null,
   };
 }
@@ -354,10 +390,12 @@ export class MockAgentApi implements AgentApi {
       limits,
     };
     store.agents.push(agent);
+    saveStores();
     return structuredClone(agent);
   }
 
   async getAgent(userId: string, agentId: string): Promise<Agent> {
+    refreshStoresFromDisk();
     const store = getUserStore(userId);
     refreshLimits(store);
     const agent = store.agents.find((item) => item.id === agentId);
@@ -403,6 +441,7 @@ export class MockAgentApi implements AgentApi {
       throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
     }
     store.agents.splice(index, 1);
+    saveStores();
   }
 
   async startLimit(
@@ -427,6 +466,7 @@ export class MockAgentApi implements AgentApi {
     const minutes = limit.windowMinutes ?? 300;
     limit.nextResetAt = new Date(startMs + minutes * 60_000).toISOString();
     limit.status = "COOLING";
+    saveStores();
     return structuredClone(agent);
   }
 
@@ -448,6 +488,7 @@ export class MockAgentApi implements AgentApi {
     limit.nextResetAt = input.nextResetAt;
     limit.status = input.nextResetAt ? "COOLING" : "READY";
     limit.alertsEnabled = input.alertsEnabled;
+    saveStores();
     return structuredClone(agent);
   }
 
@@ -490,36 +531,48 @@ export class MockAgentApi implements AgentApi {
   }
 
   async listWidgets(userId: string): Promise<Widget[]> {
+    refreshStoresFromDisk();
     const store = getUserStore(userId);
     return store.widgets.map(({ id, label, createdAt }) => ({ id, label, createdAt }));
   }
 
   async createWidget(userId: string, input: CreateWidgetInput): Promise<Widget> {
+    refreshStoresFromDisk();
     const store = getUserStore(userId);
-    const token = crypto.randomBytes(24).toString("base64url");
-    const widget = {
+    const rawToken = crypto.randomBytes(32).toString("base64url");
+    const widget: Widget & { tokenHash: string } = {
       id: `widget_${crypto.randomUUID().slice(0, 8)}`,
       label: input.label,
       createdAt: new Date().toISOString(),
-      token,
+      tokenHash: hashWidgetToken(rawToken),
     };
-    store.widgets.push(widget);
-    return structuredClone(widget);
+    store.widgets.unshift(widget);
+    saveStores();
+    return {
+      id: widget.id,
+      label: widget.label,
+      createdAt: widget.createdAt,
+      token: rawToken,
+    };
   }
 
   async deleteWidget(userId: string, widgetId: string): Promise<void> {
+    refreshStoresFromDisk();
     const store = getUserStore(userId);
     const index = store.widgets.findIndex((item) => item.id === widgetId);
     if (index === -1) {
       throw new AgentApiError(404, "NOT_FOUND", "Widget not found");
     }
     store.widgets.splice(index, 1);
+    saveStores();
   }
 
   async getPublicWidget(token: string): Promise<PublicWidget> {
+    refreshStoresFromDisk();
+    const targetHash = hashWidgetToken(token);
     const stores = getStores();
     for (const store of stores.values()) {
-      const match = store.widgets.find((item) => item.token === token);
+      const match = store.widgets.find((item) => item.tokenHash === targetHash);
       if (match) {
         refreshLimits(store);
         return {
@@ -535,21 +588,6 @@ export class MockAgentApi implements AgentApi {
           ),
         };
       }
-    }
-    if (token === "demo-widget-token") {
-      const demo = createInitialStore();
-      return {
-        items: demo.agents.flatMap((agent) =>
-          agent.limits.map((limit) => ({
-            agentName: agent.name,
-            logoUrl: agent.logoUrl,
-            type: limit.type,
-            scope: limit.scope,
-            nextResetAt: limit.nextResetAt,
-            status: limit.status,
-          }))
-        ),
-      };
     }
     throw new AgentApiError(404, "NOT_FOUND", "Widget token not found");
   }

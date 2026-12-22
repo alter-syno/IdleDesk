@@ -1,18 +1,33 @@
 "use client";
 
-import { Bell, Code2, LayoutDashboard, Moon, Plus, Search, Settings, Sun } from "lucide-react";
+import {
+  Bell,
+  Code2,
+  Copy,
+  Flame,
+  LayoutDashboard,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Input } from "@/Components/Ui/Input";
+import { apiFetch } from "@/Lib/Api/BrowserFetch";
+import type { Agent, Widget } from "@/Types/Contract";
 
 interface CommandItem {
   id: string;
   label: string;
+  hint?: string;
   keywords: string;
   icon: React.ComponentType<{ className?: string }>;
-  action: () => void;
+  action: () => void | Promise<void>;
 }
 
 export function CommandMenu({
@@ -57,18 +72,81 @@ export function CommandMenu({
   const items: CommandItem[] = useMemo(
     () => [
       {
-        id: "dashboard",
-        label: "Go to Dashboard",
-        keywords: "home limits agents countdown",
-        icon: LayoutDashboard,
-        action: () => router.push("/dashboard"),
-      },
-      {
-        id: "add-agent",
-        label: "Add Agent",
-        keywords: "new create claude cursor codex",
+        id: "add-timer",
+        label: "Add timer / agent",
+        hint: "N",
+        keywords: "new create claude cursor codex antigravity timer",
         icon: Plus,
         action: () => router.push("/agents/new"),
+      },
+      {
+        id: "mark-limit-hit",
+        label: "Mark limit hit (start ready 5-hour window)",
+        keywords: "start cooldown hit limit five hour",
+        icon: Flame,
+        action: async () => {
+          try {
+            const res = await apiFetch("/api/agents");
+            if (!res.ok) throw new Error("Could not load agents");
+            const agents = (await res.json()) as Agent[];
+            for (const agent of agents) {
+              const readyFiveHour = agent.limits.find(
+                (l) => l.type === "FIVE_HOUR" && (l.status === "READY" || !l.nextResetAt)
+              );
+              if (readyFiveHour) {
+                const startRes = await apiFetch(
+                  `/api/agents/${encodeURIComponent(agent.id)}/limits/${encodeURIComponent(
+                    readyFiveHour.id
+                  )}/start`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                  }
+                );
+                if (!startRes.ok) throw new Error("Could not start window");
+                toast.success(`Started ${agent.name} (${readyFiveHour.scope})`);
+                router.refresh();
+                return;
+              }
+            }
+            toast.info("No idle 5-hour window found. Add or open an agent.");
+            router.push("/dashboard");
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to mark limit hit");
+          }
+        },
+      },
+      {
+        id: "copy-embed-code",
+        label: "Copy embed code",
+        keywords: "iframe widget html notion token",
+        icon: Copy,
+        action: async () => {
+          try {
+            const res = await apiFetch("/api/widgets");
+            if (!res.ok) throw new Error("Could not load widgets");
+            const widgets = (await res.json()) as Widget[];
+            const origin = window.location.origin;
+            const snippet = `<iframe src="${origin}/embed/YOUR_WIDGET_TOKEN?theme=light&size=standard" width="340" height="240" style="border:0;border-radius:12px;"></iframe>`;
+            await navigator.clipboard.writeText(snippet);
+            toast.success(
+              widgets.length > 0
+                ? "Iframe snippet copied (replace YOUR_WIDGET_TOKEN with your saved token)"
+                : "Iframe snippet copied — create a token on Embeds"
+            );
+            router.push("/embeds");
+          } catch {
+            router.push("/embeds");
+          }
+        },
+      },
+      {
+        id: "dashboard",
+        label: "Go to Dashboard",
+        keywords: "home limits agents countdown reset rail",
+        icon: LayoutDashboard,
+        action: () => router.push("/dashboard"),
       },
       {
         id: "notifications",
@@ -86,7 +164,7 @@ export function CommandMenu({
       },
       {
         id: "settings",
-        label: "Settings",
+        label: "Open settings",
         keywords: "profile password timezone email delete",
         icon: Settings,
         action: () => router.push("/settings"),
@@ -113,7 +191,7 @@ export function CommandMenu({
   function runItem(item: CommandItem | undefined) {
     if (!item) return;
     closeMenu();
-    item.action();
+    void item.action();
   }
 
   return (
@@ -138,7 +216,7 @@ export function CommandMenu({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -6 }}
             transition={{ duration: 0.16 }}
-            className="relative z-10 w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-lg"
+            className="relative z-10 w-full max-w-lg overflow-hidden rounded-[20px] border border-border bg-card shadow-lg"
           >
             <div className="flex items-center border-b border-border px-3">
               <Search className="size-4 shrink-0 text-muted-foreground" />
@@ -171,7 +249,7 @@ export function CommandMenu({
             </div>
             <div className="max-h-72 overflow-y-auto p-1.5">
               {filtered.length === 0 ? (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                <p className="px-3 py-6 text-center text-[14px] text-muted-foreground">
                   No matching commands.
                 </p>
               ) : (
@@ -184,14 +262,21 @@ export function CommandMenu({
                       type="button"
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => runItem(item)}
-                      className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                      className={`flex w-full items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-left text-[14px] transition-colors ${
                         active
                           ? "bg-accent text-accent-foreground"
-                          : "text-foreground hover:bg-muted"
+                          : "text-foreground hover:bg-secondary"
                       }`}
                     >
-                      <Icon className="size-4 shrink-0 text-muted-foreground" />
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        <span>{item.label}</span>
+                      </span>
+                      {item.hint ? (
+                        <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[13px] text-muted-foreground">
+                          {item.hint}
+                        </kbd>
+                      ) : null}
                     </button>
                   );
                 })

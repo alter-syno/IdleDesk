@@ -1,4 +1,3 @@
-import { Bot, Code2, Cpu, Sparkles, Terminal } from "lucide-react";
 import { cn } from "@/Lib/Utils";
 
 interface AgentLogoProps {
@@ -10,25 +9,41 @@ interface AgentLogoProps {
 }
 
 const SIZE_CLASSES = {
-  sm: "size-6 text-xs",
-  md: "size-8 text-sm",
-  lg: "size-10 text-base",
+  sm: "size-6 text-[13px]",
+  md: "size-8 text-[14px]",
+  lg: "size-10 text-[16px]",
 };
 
-const ICON_SIZE_CLASSES = {
+const IMG_SIZE_CLASSES = {
   sm: "size-3.5",
   md: "size-4",
   lg: "size-5",
 };
 
-function inferPresetKey(name: string, presetKey?: string): string {
-  if (presetKey) return presetKey.toLowerCase();
+const PRESET_FILES: Record<string, string> = {
+  "claude-code": "/agents/claude-code.svg",
+  codex: "/agents/codex.svg",
+  cursor: "/agents/cursor.svg",
+  antigravity: "/agents/antigravity.svg",
+};
+
+function resolvePresetKey(name: string, presetKey?: string): string {
+  if (presetKey && PRESET_FILES[presetKey.toLowerCase()]) {
+    return presetKey.toLowerCase();
+  }
   const lower = name.toLowerCase();
   if (lower.includes("claude")) return "claude-code";
   if (lower.includes("codex") || lower.includes("openai")) return "codex";
   if (lower.includes("cursor")) return "cursor";
   if (lower.includes("antigravity") || lower.includes("gemini")) return "antigravity";
   return "custom";
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "AG";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
 }
 
 export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: AgentLogoProps) {
@@ -38,7 +53,7 @@ export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: 
         src={logoUrl}
         alt={name}
         className={cn(
-          "shrink-0 rounded-md border border-border object-cover bg-background",
+          "shrink-0 rounded-[8px] border border-border object-cover bg-background",
           SIZE_CLASSES[size],
           className
         )}
@@ -46,65 +61,23 @@ export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: 
     );
   }
 
-  const key = inferPresetKey(name, presetKey);
-  const iconSize = ICON_SIZE_CLASSES[size];
+  const key = resolvePresetKey(name, presetKey);
+  const presetSrc = PRESET_FILES[key];
 
-  if (key === "claude-code") {
+  if (presetSrc) {
     return (
       <span
-        aria-hidden="true"
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+          "inline-flex shrink-0 items-center justify-center rounded-[8px] border border-border bg-secondary",
           SIZE_CLASSES[size],
           className
         )}
       >
-        <Sparkles className={iconSize} />
-      </span>
-    );
-  }
-
-  if (key === "codex") {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-          SIZE_CLASSES[size],
-          className
-        )}
-      >
-        <Terminal className={iconSize} />
-      </span>
-    );
-  }
-
-  if (key === "cursor") {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground",
-          SIZE_CLASSES[size],
-          className
-        )}
-      >
-        <Code2 className={iconSize} />
-      </span>
-    );
-  }
-
-  if (key === "antigravity") {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-md border border-[#5BB8FF]/40 bg-[#5BB8FF]/15 text-[#0B66B2] dark:text-[#5BB8FF]",
-          SIZE_CLASSES[size],
-          className
-        )}
-      >
-        <Cpu className={iconSize} />
+        <img
+          src={presetSrc}
+          alt={name}
+          className={cn("object-contain dark:invert", IMG_SIZE_CLASSES[size])}
+        />
       </span>
     );
   }
@@ -113,12 +86,12 @@ export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: 
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md border border-border bg-secondary font-semibold text-secondary-foreground",
+        "inline-flex shrink-0 items-center justify-center rounded-[8px] border border-border bg-secondary font-semibold text-foreground",
         SIZE_CLASSES[size],
         className
       )}
     >
-      {name.trim() ? name.trim().charAt(0).toUpperCase() : <Bot className={iconSize} />}
+      {getInitials(name)}
     </span>
   );
 }

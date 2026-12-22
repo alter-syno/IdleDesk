@@ -1,0 +1,257 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { AgentLogo } from "@/Components/Agents/AgentLogo";
+import { Badge } from "@/Components/Ui/Badge";
+import { Button } from "@/Components/Ui/Button";
+import { Tooltip } from "@/Components/Ui/Tooltip";
+import {
+  formatCountdown,
+  formatLimitTypeLabel,
+  formatLocalDateTime,
+  isSoon,
+} from "@/Lib/Limits/Format";
+import type { Agent, Limit, LimitType, Preferences } from "@/Types/Contract";
+
+export interface RailTarget {
+  agent: Agent;
+  limit: Limit;
+}
+
+interface ResetRailProps {
+  agents: Agent[];
+  nowMs: number;
+  timezone: string;
+  soonMinutes: Preferences["soonMinutes"];
+  onSelectLimit?: (target: RailTarget) => void;
+  title?: string;
+}
+
+const WINDOW_DURATION_MS: Record<"FIVE_HOUR" | "WEEKLY", number> = {
+  FIVE_HOUR: 5 * 60 * 60 * 1000,
+  WEEKLY: 7 * 24 * 60 * 60 * 1000,
+};
+
+export function ResetRail({
+  agents,
+  nowMs,
+  timezone,
+  soonMinutes,
+  onSelectLimit,
+  title = "Reset rail",
+}: ResetRailProps) {
+  const [viewMode, setViewMode] = useState<"FIVE_HOUR" | "WEEKLY">("FIVE_HOUR");
+
+  const spanMs = WINDOW_DURATION_MS[viewMode];
+  const windowEndMs = nowMs + spanMs;
+
+  const lanes = useMemo(() => {
+    const matchesType = (t: LimitType) =>
+      viewMode === "FIVE_HOUR" ? t === "FIVE_HOUR" : t === "WEEKLY" || t === "MONTHLY";
+
+    return agents
+      .map((agent) => ({
+        agent,
+        limits: agent.limits.filter((l) => matchesType(l.type)),
+      }))
+      .filter((lane) => lane.limits.length > 0);
+  }, [agents, viewMode]);
+
+  const ticks = useMemo(() => {
+    if (viewMode === "FIVE_HOUR") {
+      return [0, 1, 2, 3, 4, 5].map((h) => ({
+        label: h === 0 ? "Now" : `+${h}h`,
+        pct: (h / 5) * 100,
+      }));
+    }
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((d) => ({
+      label: d === 0 ? "Now" : `+${d}d`,
+      pct: (d / 7) * 100,
+    }));
+  }, [viewMode]);
+
+  return (
+    <section
+      aria-label={title}
+      className="rounded-[20px] border border-border bg-card p-4 sm:p-5 space-y-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
+          <Tooltip content="Horizontal timeline showing active windows from Now until reset. Click any bar to edit, reset, or toggle alerts.">
+            <span className="text-[13px] text-muted-foreground underline decoration-dotted cursor-help">
+              How it works
+            </span>
+          </Tooltip>
+        </div>
+        <div className="inline-flex rounded-[12px] border border-border bg-secondary p-0.5">
+          <Button
+            type="button"
+            size="xs"
+            variant={viewMode === "FIVE_HOUR" ? "default" : "ghost"}
+            onClick={() => setViewMode("FIVE_HOUR")}
+          >
+            5-hour
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant={viewMode === "WEEKLY" ? "default" : "ghost"}
+            onClick={() => setViewMode("WEEKLY")}
+          >
+            Weekly
+          </Button>
+        </div>
+      </div>
+
+      {lanes.length === 0 ? (
+        <div className="rounded-[12px] border border-dashed border-border bg-secondary/40 px-4 py-6 text-center text-[13px] text-muted-foreground">
+          No {viewMode === "FIVE_HOUR" ? "5-hour" : "weekly/monthly"} timers tracked yet.
+        </div>
+      ) : (
+        <>
+          <div className="hidden md:block space-y-3">
+            <div className="grid grid-cols-[160px_1fr] items-center gap-3">
+              <div className="text-[13px] font-medium text-muted-foreground">Agent</div>
+              <div className="relative h-5">
+                {ticks.map((tick) => (
+                  <span
+                    key={tick.label}
+                    style={{ left: `${tick.pct}%` }}
+                    className="absolute -translate-x-1/2 text-[13px] tabular-nums text-muted-foreground first:translate-x-0 last:-translate-x-full"
+                  >
+                    {tick.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative space-y-2.5">
+              {lanes.map(({ agent, limits }) => (
+                <div key={agent.id} className="grid grid-cols-[160px_1fr] items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <AgentLogo
+                      name={agent.name}
+                      logoUrl={agent.logoUrl}
+                      presetKey={agent.presetKey}
+                      size="sm"
+                    />
+                    <span className="truncate text-[14px] font-medium">{agent.name}</span>
+                  </div>
+
+                  <div className="relative h-10 rounded-[12px] border border-border bg-secondary/70 overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
+                    />
+                    {limits.map((limit) => {
+                      const resetMs = limit.nextResetAt
+                        ? new Date(limit.nextResetAt).getTime()
+                        : null;
+                      const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
+                      const soon =
+                        !isReady && isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
+
+                      if (isReady) {
+                        return (
+                          <button
+                            key={limit.id}
+                            type="button"
+                            onClick={() => onSelectLimit?.({ agent, limit })}
+                            className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span className="font-medium text-foreground">
+                              {limit.scope} · Ready
+                            </span>
+                            <span className="text-ready font-medium">Available now</span>
+                          </button>
+                        );
+                      }
+
+                      const clampedEnd = Math.min(resetMs, windowEndMs);
+                      const widthPct = Math.max(
+                        8,
+                        Math.min(100, ((clampedEnd - nowMs) / spanMs) * 100)
+                      );
+                      const barClass = soon
+                        ? "bg-soon/20 border-r-2 border-soon text-foreground"
+                        : "bg-primary/15 border-r-2 border-primary text-foreground";
+
+                      return (
+                        <Tooltip
+                          key={limit.id}
+                          content={`${agent.name} (${limit.scope}) resets ${formatLocalDateTime(
+                            limit.nextResetAt,
+                            timezone
+                          )}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSelectLimit?.({ agent, limit })}
+                            style={{ width: `${widthPct}%` }}
+                            className={`absolute inset-y-0 left-0 flex items-center justify-between gap-2 px-3 text-left text-[13px] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${barClass}`}
+                          >
+                            <span className="truncate font-medium">{limit.scope}</span>
+                            <span className="shrink-0 font-semibold tabular-nums">
+                              {formatCountdown(limit.nextResetAt, nowMs)}
+                            </span>
+                          </button>
+                        </Tooltip>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2 md:hidden">
+            {lanes.map(({ agent, limits }) =>
+              limits.map((limit) => {
+                const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
+                const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
+                const soon =
+                  !isReady && isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
+
+                return (
+                  <button
+                    key={limit.id}
+                    type="button"
+                    onClick={() => onSelectLimit?.({ agent, limit })}
+                    className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-border bg-secondary/50 px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <AgentLogo
+                        name={agent.name}
+                        logoUrl={agent.logoUrl}
+                        presetKey={agent.presetKey}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-medium">{agent.name}</p>
+                        <p className="truncate text-[13px] text-muted-foreground">
+                          {limit.scope} · {formatLimitTypeLabel(limit.type)}
+                        </p>
+                      </div>
+                    </div>
+                    {isReady ? (
+                      <Badge variant="ready">Ready</Badge>
+                    ) : (
+                      <span
+                        className={`shrink-0 text-[13px] font-semibold tabular-nums ${
+                          soon ? "text-soon" : "text-foreground"
+                        }`}
+                      >
+                        {formatCountdown(limit.nextResetAt, nowMs)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

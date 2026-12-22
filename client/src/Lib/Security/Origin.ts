@@ -7,15 +7,29 @@ export function verifyOrigin(request: Request): boolean {
   }
 
   const expectedOrigin = new URL(getEnv().APP_URL).origin;
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const proto =
+    request.headers.get("x-forwarded-proto") ||
+    (host?.startsWith("localhost") || host?.startsWith("127.0.0.1") ? "http" : "https");
+  const requestOrigin = host ? `${proto}://${host}` : null;
+
+  const isAllowed = (candidate: string) =>
+    candidate === expectedOrigin ||
+    (requestOrigin !== null &&
+      candidate === requestOrigin &&
+      (candidate.startsWith("http://localhost:") ||
+        candidate.startsWith("http://127.0.0.1:") ||
+        candidate === expectedOrigin));
+
   const originHeader = request.headers.get("origin");
   if (originHeader) {
-    return originHeader === expectedOrigin;
+    return isAllowed(originHeader);
   }
 
   const refererHeader = request.headers.get("referer");
   if (refererHeader) {
     try {
-      return new URL(refererHeader).origin === expectedOrigin;
+      return isAllowed(new URL(refererHeader).origin);
     } catch {
       return false;
     }
