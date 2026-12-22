@@ -53,6 +53,14 @@ function CalendarTimePopover({
 
   const hour = parsed ? parsed.getHours() : 12;
   const minute = parsed ? parsed.getMinutes() : 0;
+  const isPm = hour >= 12;
+  const hour12 = hour % 12 || 12;
+
+  function to24Hour(h12: number, pm: boolean): number {
+    const clamped = Math.max(1, Math.min(12, h12));
+    if (pm) return clamped === 12 ? 12 : clamped + 12;
+    return clamped === 12 ? 0 : clamped;
+  }
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -155,6 +163,7 @@ function CalendarTimePopover({
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
+      hour12: true,
     });
   }, [parsed, includeTime, placeholder]);
 
@@ -278,18 +287,22 @@ function CalendarTimePopover({
                         <div className="flex items-center gap-1.5">
                           <input
                             type="number"
-                            min={0}
-                            max={23}
+                            min={1}
+                            max={12}
                             aria-label="Hour"
-                            value={pad2(hour)}
+                            value={pad2(hour12)}
                             onChange={(e) => {
-                              const nextH = Math.max(
-                                0,
-                                Math.min(23, Number.parseInt(e.target.value || "0", 10) || 0)
+                              const nextH12 = Math.max(
+                                1,
+                                Math.min(12, Number.parseInt(e.target.value || "12", 10) || 12)
                               );
-                              commitDateTime(selectedDateStr || todayStr, nextH, minute);
+                              commitDateTime(
+                                selectedDateStr || todayStr,
+                                to24Hour(nextH12, isPm),
+                                minute
+                              );
                             }}
-                            className="h-8 w-14 rounded-[8px] border border-input bg-background px-2 text-center text-[13px] tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
+                            className="h-8 w-12 rounded-[8px] border border-input bg-background px-1.5 text-center text-[13px] tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
                           />
                           <span className="text-[13px] font-semibold text-muted-foreground">:</span>
                           <input
@@ -305,8 +318,34 @@ function CalendarTimePopover({
                               );
                               commitDateTime(selectedDateStr || todayStr, hour, nextM);
                             }}
-                            className="h-8 w-14 rounded-[8px] border border-input bg-background px-2 text-center text-[13px] tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
+                            className="h-8 w-12 rounded-[8px] border border-input bg-background px-1.5 text-center text-[13px] tabular-nums outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35"
                           />
+                          <div className="inline-flex rounded-[8px] border border-border bg-secondary p-0.5">
+                            {(["AM", "PM"] as const).map((period) => {
+                              const active = period === (isPm ? "PM" : "AM");
+                              return (
+                                <button
+                                  key={period}
+                                  type="button"
+                                  onClick={() =>
+                                    commitDateTime(
+                                      selectedDateStr || todayStr,
+                                      to24Hour(hour12, period === "PM"),
+                                      minute
+                                    )
+                                  }
+                                  className={cn(
+                                    "rounded-[6px] px-2 py-1 text-[11px] font-semibold transition-colors",
+                                    active
+                                      ? "bg-primary text-primary-foreground"
+                                      : "text-muted-foreground hover:text-foreground"
+                                  )}
+                                >
+                                  {period}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       </div>
                       <div className="flex justify-end">

@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.6] - 2026-12-23
+### Changed
+- Updated `DateTimePicker` to 12-hour format (`1`–`12`) with `AM` / `PM` toggle buttons and 12-hour display formatting.
+- Added the **I hit my limit** button to the Dashboard header to start the next ready 5-hour cooldown window (matching the homepage interactive demo).
+
 ## [1.0.5] - 2026-12-23
 ### Fixed
 - Portaled `ComboboxSelect` and `DatePicker`/`DateTimePicker` popovers to `document.body` (`position: fixed` with viewport collision flipping) so they are never clipped by `overflow-hidden` cards in the Add/Edit Agent wizard.

@@ -5,6 +5,7 @@ import {
   Bell,
   BellOff,
   Check,
+  Flame,
   Loader2,
   Pencil,
   Play,
@@ -352,6 +353,7 @@ export function DashboardView() {
   }
 
   const allTimers = [...readyItems, ...coolingItems];
+  const nextReadyFiveHour = readyItems.find((item) => item.limit.type === "FIVE_HOUR") ?? null;
 
   return (
     <div className="space-y-6">
@@ -360,7 +362,27 @@ export function DashboardView() {
           <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
           <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Tooltip
+            content={
+              nextReadyFiveHour
+                ? `Start ${nextReadyFiveHour.agent.name} (${nextReadyFiveHour.limit.scope}) 5-hour cooldown`
+                : "All 5-hour windows are currently cooling down"
+            }
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!nextReadyFiveHour}
+              onClick={() => {
+                if (nextReadyFiveHour) setStartTarget(nextReadyFiveHour);
+              }}
+            >
+              <Flame className="size-4 text-soon" />
+              {nextReadyFiveHour ? "I hit my limit" : "5-hour timer running"}
+            </Button>
+          </Tooltip>
           <Tooltip content="Press N anywhere to add a new timer">
             <Link href="/agents/new">
               <Button size="sm">
