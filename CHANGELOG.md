@@ -1,6 +1,9 @@
 # Changelog
 
 ## [1.0.5] - 2026-12-23
+### Fixed
+- Portaled `ComboboxSelect` and `DatePicker`/`DateTimePicker` popovers to `document.body` (`position: fixed` with viewport collision flipping) so they are never clipped by `overflow-hidden` cards in the Add/Edit Agent wizard.
+
 ### Changed
 - Replaced the native `<select>` timezone dropdown with a searchable shadcn-styled `ComboboxSelect` popover (`client/src/Components/Ui/ComboboxSelect.tsx`) supporting **Custom timezone...** entry in Settings and the Add/Edit Agent wizard.
 - Replaced native `<input type="date">` and `<input type="datetime-local">` controls with custom shadcn-styled `DatePicker` and `DateTimePicker` calendar/time popovers (`client/src/Components/Ui/DateTimePicker.tsx`) in `AgentWizard` and `AgentDetailView`.
