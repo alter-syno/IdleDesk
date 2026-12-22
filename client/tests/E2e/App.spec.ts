@@ -26,9 +26,6 @@ for (const vp of VIEWPORTS) {
     if (vp.width === 1440) {
       await page.getByRole("button", { name: "I hit my limit" }).click();
       await expect(page.getByRole("button", { name: "5-hour timer running" })).toBeVisible();
-      await page.screenshot({
-        path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-home-demo.png",
-      });
     }
 
     await page.goto("/sign-in");
@@ -109,9 +106,6 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
 
   await page.goto("/dashboard");
   await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
-  await page.screenshot({
-    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-dashboard-desktop.png",
-  });
 
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
@@ -123,16 +117,10 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
 
   await page.goto("/settings");
   await expect(page.getByText("Sidebar preview")).toBeVisible({ timeout: 10000 });
-  await page.screenshot({
-    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-settings.png",
-  });
 
   await page.setViewportSize({ width: 375, height: 700 });
   await page.goto("/dashboard");
   await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
-  await page.screenshot({
-    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase3-dashboard-mobile.png",
-  });
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.goto("/embeds");
@@ -148,10 +136,6 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
   expect(token.length).toBeGreaterThan(16);
 
   await expect(page.locator("iframe[title='Widget live preview']")).toBeVisible();
-  await page.screenshot({
-    path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase1-embeds.png",
-    fullPage: true,
-  });
 
   const embedSrc = `http://127.0.0.1:3000/embed/${encodeURIComponent(token)}?theme=light&size=standard`;
   const html = `<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#f3f4f6"><h3>External Site (localhost:3456)</h3><iframe src="${embedSrc}" width="340" height="240" style="border:0;border-radius:12px;"></iframe></body></html>`;
@@ -168,9 +152,6 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
     const frame = anonPage.frameLocator("iframe");
     await expect(frame.getByText("Claude Code")).toBeVisible({ timeout: 10000 });
     await expect(frame.getByText(/\d+h \d+m|\d+m \d+s/)).toBeVisible();
-    await anonPage.screenshot({
-      path: "C:/Users/jhonj/.gemini/antigravity/brain/2b111f3c-91d6-4c47-a969-a403532b9405/phase1-cross-origin.png",
-    });
   } finally {
     await anonContext.close();
     await new Promise<void>((resolve) => extServer.close(() => resolve()));

@@ -87,15 +87,21 @@ export function DemoResetRail() {
   const [agents, setAgents] = useState<Agent[]>(() => buildInitialDemoAgents(0));
 
   useEffect(() => {
-    const start = Date.now();
-    setNowMs(start);
-    setAgents(buildInitialDemoAgents(start));
+    const initTimer = setTimeout(() => {
+      const start = Date.now();
+      setNowMs(start);
+      setAgents(buildInitialDemoAgents(start));
+    }, 0);
     const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(id);
+    };
   }, []);
 
   const claudeFiveHour = agents[0]?.limits[0];
-  const isClaudeCooling = claudeFiveHour?.status === "COOLING" && Boolean(claudeFiveHour.nextResetAt);
+  const isClaudeCooling =
+    claudeFiveHour?.status === "COOLING" && Boolean(claudeFiveHour.nextResetAt);
 
   function handleHitLimit() {
     const resetAt = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString();
