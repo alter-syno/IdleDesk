@@ -14,7 +14,7 @@ chrono-tz = "0.10"
 futures-util = "0.3"
 garde = { version = "0.22", features = ["derive", "email"] }
 hmac = "0.12"
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 mongodb = "3"
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
