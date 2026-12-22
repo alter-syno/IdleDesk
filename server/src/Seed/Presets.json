@@ -1,0 +1,308 @@
+[
+  {
+    "key": "claude-code",
+    "label": "Claude Code",
+    "logoUrl": null,
+    "plans": [
+      {
+        "key": "pro",
+        "label": "Pro",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "max",
+        "label": "Max",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Fable",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": true
+          }
+        ]
+      },
+      {
+        "key": "ultra",
+        "label": "Ultra",
+        "limits": [
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Fable",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "codex",
+    "label": "Codex",
+    "logoUrl": null,
+    "plans": [
+      {
+        "key": "plus",
+        "label": "Plus",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "business-standard",
+        "label": "Business Standard",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "pro",
+        "label": "Pro",
+        "limits": [
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "business-premium",
+        "label": "Business Premium",
+        "limits": [
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "go",
+        "label": "Go",
+        "limits": [
+          {
+            "type": "MONTHLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "cursor",
+    "label": "Cursor",
+    "logoUrl": null,
+    "plans": [
+      {
+        "key": "current",
+        "label": "Current",
+        "limits": [
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "legacy",
+        "label": "Legacy",
+        "limits": [
+          {
+            "type": "MONTHLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "antigravity",
+    "label": "Antigravity",
+    "logoUrl": null,
+    "plans": [
+      {
+        "key": "ai-pro",
+        "label": "AI Pro",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Gemini",
+            "anchor": "FIXED",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Gemini",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          },
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Claude/GPT",
+            "anchor": "FIXED",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Claude/GPT",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "ai-ultra",
+        "label": "AI Ultra",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Gemini",
+            "anchor": "FIXED",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Gemini",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          },
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Claude/GPT",
+            "anchor": "FIXED",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Claude/GPT",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "free",
+        "label": "Free",
+        "limits": [
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "ai-plus",
+        "label": "AI Plus",
+        "limits": [
+          {
+            "type": "WEEKLY",
+            "scope": "",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "custom",
+    "label": "Custom",
+    "logoUrl": null,
+    "plans": [
+      {
+        "key": "custom",
+        "label": "Custom",
+        "limits": []
+      }
+    ]
+  }
+]

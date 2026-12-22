@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+/client/.next/
+/client/out/
+/client/playwright-report/
+/client/test-results/
+/server/target/
+*.pem
+.DS_Store

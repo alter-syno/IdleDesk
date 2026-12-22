@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: idledesk-server
+    runtime: docker
+    plan: free
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_NAME
+        value: IdleDesk
+      - key: APP_URL
+        value: https://idledesk.vercel.app
+      - key: ALLOWED_ORIGIN
+        value: https://idledesk.vercel.app
+      - key: PORT
+        value: "8080"
+      - key: MONGODB_DB
+        value: idledesk
+      - key: JWT_ISSUER
+        value: idledesk-client
+      - key: JWT_AUDIENCE
+        value: idledesk-server
+      - key: DATA_KEY_VERSION
+        value: "1"
+      - key: TICK_INTERVAL_SECONDS
+        value: "0"
+      - key: EMAIL_DAILY_CAP
+        value: "300"
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_PUBLIC_KEY
+        sync: false
+      - key: DATA_KEY
+        sync: false
+      - key: TOKEN_SECRET
+        sync: false
+      - key: TICK_SECRET
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        sync: false
+      - key: EMAIL_LOGO_URL
+        value: https://idledesk.vercel.app/Brand/IdleDeskAppIcon512.png
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false

@@ -1,0 +1,16 @@
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  mongodb:
+    ports:
+      - "27017:27017"
+
+  server:
+    ports:
+      - "8080:8080"
+
+  client:
+    environment:
+      API_URL: http://server:8080

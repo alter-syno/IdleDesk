@@ -1,0 +1,22 @@
+name: Scheduler Tick
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Free Tier Tick
+        env:
+          TICK_SECRET: ${{ secrets.TICK_SECRET }}
+        run: |
+          if [ -z "$TICK_SECRET" ]; then
+            echo "TICK_SECRET secret not configured; skipping tick."
+            exit 0
+          fi
+          curl -fsS --max-time 70 -X POST \
+            -H "Authorization: Bearer $TICK_SECRET" \
+            https://idledesk.onrender.com/v1/internal/tick
