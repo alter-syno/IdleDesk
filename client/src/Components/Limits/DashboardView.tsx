@@ -6,6 +6,7 @@ import {
   BellOff,
   Check,
   Flame,
+  Info,
   Loader2,
   Pencil,
   Play,
@@ -29,6 +30,7 @@ import {
 } from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
+import { DateTimePicker } from "@/Components/Ui/DateTimePicker";
 import { DashboardSkeleton } from "@/Components/Ui/PageSkeletons";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
@@ -59,6 +61,24 @@ const DEFAULT_PREFS: Preferences = {
   quietHours: null,
 };
 
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function defaultFixedResetInput(limit: Limit): string {
+  if (limit.nextResetAt) return toLocalInput(limit.nextResetAt);
+  const d = new Date();
+  if (limit.type === "MONTHLY") {
+    d.setMonth(d.getMonth() + 1);
+  } else {
+    d.setDate(d.getDate() + 7);
+  }
+  return toLocalInput(d.toISOString());
+}
+
 export function DashboardView() {
   const router = useRouter();
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -69,6 +89,10 @@ export function DashboardView() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [startTarget, setStartTarget] = useState<FlattenedLimit | null>(null);
   const [starting, setStarting] = useState(false);
+  const [fixedHitTarget, setFixedHitTarget] = useState<FlattenedLimit | null>(null);
+  const [fixedResetValue, setFixedResetValue] = useState("");
+  const [confirmFixedOpen, setConfirmFixedOpen] = useState(false);
+  const [savingFixed, setSavingFixed] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
   const [deletingAgent, setDeletingAgent] = useState(false);
   const [togglingLimitId, setTogglingLimitId] = useState<string | null>(null);
@@ -264,6 +288,42 @@ export function DashboardView() {
     }
   }
 
+  async function handleSaveFixedLimit() {
+    if (!fixedHitTarget || savingFixed) return;
+    setSavingFixed(true);
+    try {
+      const nextResetAt = fixedResetValue ? new Date(fixedResetValue).toISOString() : null;
+      const res = await apiFetch(
+        `/api/agents/${encodeURIComponent(fixedHitTarget.agent.id)}/limits/${encodeURIComponent(
+          fixedHitTarget.limit.id
+        )}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nextResetAt,
+            alertsEnabled: fixedHitTarget.limit.alertsEnabled,
+          }),
+        }
+      );
+      const data = (await res.json().catch(() => null)) as
+        Agent | { error?: { message?: string } } | null;
+      if (!res.ok) {
+        const msg = (data as { error?: { message?: string } } | null)?.error?.message;
+        throw new Error(msg ?? "Could not update reset time");
+      }
+      const updated = data as Agent;
+      setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      toast.success(`Updated ${fixedHitTarget.agent.name} ${fixedHitTarget.limit.scope} reset`);
+      setConfirmFixedOpen(false);
+      setFixedHitTarget(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update reset time");
+    } finally {
+      setSavingFixed(false);
+    }
+  }
+
   async function handleMarkNotifRead(id: string) {
     try {
       const res = await apiFetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
@@ -357,9 +417,14 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
+            <Tooltip content="Track 5-hour rolling windows and fixed weekly/monthly reset schedules in one view.">
+              <Info className="size-4 text-muted-foreground" />
+            </Tooltip>
+          </div>
           <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -404,11 +469,16 @@ export function DashboardView() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <section aria-labelledby="timers-heading" className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 id="timers-heading" className="text-[16px] font-semibold">
-              Timers ({allTimers.length})
-            </h2>
-            <span className="text-[13px] text-muted-foreground">{prefs.timezone}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <h2 id="timers-heading" className="text-[16px] font-semibold">
+                Timers ({allTimers.length})
+              </h2>
+              <Tooltip content="5-hour windows start on demand. Weekly & Monthly quotas follow fixed reset dates—click I hit my limit on a Weekly/Monthly row to set or update its reset time.">
+                <Info className="size-3.5 text-muted-foreground" />
+              </Tooltip>
+            </div>
+            <span className="text-[13px] text-muted-foreground">Timezone: {prefs.timezone}</span>
           </div>
 
           <AnimatedList className="divide-y divide-border rounded-[20px] border border-border bg-card overflow-hidden">
@@ -418,6 +488,16 @@ export function DashboardView() {
               const threshold = prefs.soonMinutes[limit.type] ?? 30;
               const soon = !isReady && isSoon(limit.nextResetAt, nowMs, threshold);
               const today = !isReady && isTodayInTimezone(limit.nextResetAt, nowMs, prefs.timezone);
+              const blockedByHigherCap =
+                isReady && limit.type === "FIVE_HOUR"
+                  ? agent.limits.find(
+                      (other) =>
+                        (other.type === "WEEKLY" || other.type === "MONTHLY") &&
+                        other.status === "COOLING" &&
+                        other.nextResetAt &&
+                        new Date(other.nextResetAt).getTime() > nowMs
+                    )
+                  : undefined;
 
               return (
                 <AnimatedListItem
@@ -444,6 +524,17 @@ export function DashboardView() {
                         </Link>
                         <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
                         {isReady ? <Badge variant="ready">Ready</Badge> : null}
+                        {blockedByHigherCap ? (
+                          <Tooltip
+                            content={`Your 5-hour window is ready, but usage is paused until ${formatLimitTypeLabel(
+                              blockedByHigherCap.type
+                            ).toLowerCase()} resets.`}
+                          >
+                            <Badge variant="soon">
+                              Blocked by {formatLimitTypeLabel(blockedByHigherCap.type)}
+                            </Badge>
+                          </Tooltip>
+                        ) : null}
                         {soon ? <Badge variant="soon">Soon</Badge> : null}
                         {today ? <Badge variant="outline">Today</Badge> : null}
                       </div>
@@ -456,7 +547,7 @@ export function DashboardView() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <AnimatePresence mode="wait" initial={false}>
                       {!isReady ? (
                         <motion.span
@@ -494,46 +585,68 @@ export function DashboardView() {
                       ) : null}
                     </AnimatePresence>
 
-                    <Tooltip content={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}>
-                      <Button
-                        type="button"
-                        size="icon-xs"
-                        variant="ghost"
-                        disabled={togglingLimitId === limit.id}
-                        aria-label={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}
-                        onClick={() => handleToggleAlerts(agent, limit)}
+                    {limit.type === "WEEKLY" || limit.type === "MONTHLY" ? (
+                      <Tooltip
+                        content={`Hit your ${formatLimitTypeLabel(
+                          limit.type
+                        ).toLowerCase()} limit? Set or update its reset time.`}
                       >
-                        {togglingLimitId === limit.id ? (
-                          <Loader2 className="size-3.5 animate-spin text-primary" />
-                        ) : limit.alertsEnabled ? (
-                          <Bell className="size-3.5 text-primary" />
-                        ) : (
-                          <BellOff className="size-3.5 text-muted-foreground" />
-                        )}
-                      </Button>
-                    </Tooltip>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            setFixedHitTarget({ agent, limit });
+                            setFixedResetValue(defaultFixedResetInput(limit));
+                          }}
+                        >
+                          <Flame className="size-3 text-soon" />I hit my limit
+                        </Button>
+                      </Tooltip>
+                    ) : null}
 
-                    <Tooltip content={`Edit ${agent.name}`}>
-                      <Link
-                        href={`/agents/${agent.id}`}
-                        aria-label={`Edit ${agent.name}`}
-                        className="inline-flex size-7 items-center justify-center rounded-[8px] border border-border bg-secondary text-secondary-foreground transition-colors hover:bg-secondary/80"
-                      >
-                        <Pencil className="size-3.5" />
-                      </Link>
-                    </Tooltip>
+                    <div className="flex items-center gap-1 rounded-[10px] border border-border bg-secondary/40 p-0.5">
+                      <Tooltip content={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}>
+                        <Button
+                          type="button"
+                          size="icon-xs"
+                          variant="ghost"
+                          disabled={togglingLimitId === limit.id}
+                          aria-label={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}
+                          onClick={() => handleToggleAlerts(agent, limit)}
+                        >
+                          {togglingLimitId === limit.id ? (
+                            <Loader2 className="size-3.5 animate-spin text-primary" />
+                          ) : limit.alertsEnabled ? (
+                            <Bell className="size-3.5 text-primary" />
+                          ) : (
+                            <BellOff className="size-3.5 text-muted-foreground" />
+                          )}
+                        </Button>
+                      </Tooltip>
 
-                    <Tooltip content={`Delete ${agent.name}`}>
-                      <Button
-                        type="button"
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label={`Delete ${agent.name}`}
-                        onClick={() => setDeleteTarget(agent)}
-                      >
-                        <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
-                      </Button>
-                    </Tooltip>
+                      <Tooltip content={`Edit ${agent.name}`}>
+                        <Link
+                          href={`/agents/${agent.id}`}
+                          aria-label={`Edit ${agent.name}`}
+                          className="inline-flex size-7 items-center justify-center rounded-[8px] text-secondary-foreground transition-colors hover:bg-secondary"
+                        >
+                          <Pencil className="size-3.5" />
+                        </Link>
+                      </Tooltip>
+
+                      <Tooltip content={`Delete ${agent.name}`}>
+                        <Button
+                          type="button"
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`Delete ${agent.name}`}
+                          onClick={() => setDeleteTarget(agent)}
+                        >
+                          <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
+                        </Button>
+                      </Tooltip>
+                    </div>
                   </div>
                 </AnimatedListItem>
               );
@@ -543,7 +656,12 @@ export function DashboardView() {
 
         <aside aria-label="Notifications panel" className="space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">Alerts</h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-[16px] font-semibold">Alerts</h2>
+              <Tooltip content="In-app Today, Soon, and Reset reminders based on your Settings lead times.">
+                <Info className="size-3.5 text-muted-foreground" />
+              </Tooltip>
+            </div>
             <Link href="/notifications" className="text-[13px] text-primary hover:underline">
               View all
             </Link>
@@ -609,6 +727,70 @@ export function DashboardView() {
         onConfirm={handleConfirmDeleteAgent}
         onOpenChange={(open) => {
           if (!open && !deletingAgent) setDeleteTarget(null);
+        }}
+      />
+
+      {fixedHitTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fixed-limit-title"
+        >
+          <div className="w-full max-w-md rounded-[20px] border border-border bg-card p-5 shadow-lg space-y-4">
+            <div className="space-y-1">
+              <h2 id="fixed-limit-title" className="text-base font-semibold">
+                {fixedHitTarget.agent.name} · {fixedHitTarget.limit.scope} (
+                {formatLimitTypeLabel(fixedHitTarget.limit.type)})
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Set the reset date and time shown in your tool. If this cap is reached, usage stays
+                paused until this reset even when a 5-hour window is ready.
+              </p>
+            </div>
+            <DateTimePicker
+              value={fixedResetValue}
+              clearable
+              placeholder="Pick next reset date & time..."
+              onChange={setFixedResetValue}
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingFixed}
+                onClick={() => setFixedHitTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={savingFixed}
+                onClick={() => setConfirmFixedOpen(true)}
+              >
+                Save reset time
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={confirmFixedOpen}
+        title="Update reset time?"
+        description={
+          fixedHitTarget
+            ? `Confirm updating the ${formatLimitTypeLabel(
+                fixedHitTarget.limit.type
+              ).toLowerCase()} reset time for ${fixedHitTarget.agent.name}?`
+            : ""
+        }
+        confirmLabel="Yes, update"
+        cancelLabel="No"
+        loading={savingFixed}
+        onConfirm={handleSaveFixedLimit}
+        onOpenChange={(open) => {
+          if (!open && !savingFixed) setConfirmFixedOpen(false);
         }}
       />
     </div>

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.7] - 2026-12-23
+### Changed
+- Added **I hit my limit** action on Dashboard **Weekly** and **Monthly** timer rows that opens an in-place 12-hour `DateTimePicker` modal with Yes/No confirmation (`PUT /api/agents/[id]/limits/[limitId]`).
+- Added a **Blocked by Weekly/Monthly** badge on Ready 5-hour rows when a higher-tier cap on the same agent is still cooling.
+- Organized row action icon buttons (`Bell`, `Pencil`, `Trash2`) into a grouped pill and added informative `<Tooltip>` icons across the Dashboard header, Timers section, and Alerts panel.
+
 ## [1.0.6] - 2026-12-23
 ### Changed
 - Updated `DateTimePicker` to 12-hour format (`1`–`12`) with `AM` / `PM` toggle buttons and 12-hour display formatting.
