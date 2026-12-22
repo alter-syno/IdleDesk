@@ -79,7 +79,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }, [agentId, startParam]);
 
   async function handleStartConfirm() {
-    if (!agent || !startLimit) return;
+    if (!agent || !startLimit || busy) return;
     setBusy(true);
     try {
       const res = await apiFetch(
@@ -92,8 +92,13 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
           body: JSON.stringify({}),
         }
       );
-      if (!res.ok) throw new Error("Could not start window");
-      const updated = (await res.json()) as Agent;
+      const data = (await res.json().catch(() => null)) as
+        Agent | { error?: { message?: string } } | null;
+      if (!res.ok) {
+        const msg = (data as { error?: { message?: string } } | null)?.error?.message;
+        throw new Error(msg ?? `Could not start window (${res.status})`);
+      }
+      const updated = data as Agent;
       setAgent(updated);
       toast.success(`Started ${startLimit.scope} window`);
       setStartLimit(null);

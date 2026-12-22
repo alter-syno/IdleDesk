@@ -5,6 +5,11 @@ import { ALLOWED_AVATAR_FORMATS, MAX_AVATAR_BYTES } from "@/Lib/Cloudinary/Uploa
 import { verifyOrigin } from "@/Lib/Security/Origin";
 import { createAgentSchema, passwordSchema, signUpSchema } from "@/Lib/Security/Validation";
 import { MockAgentApi } from "@/Lib/Api/MockAgentApi";
+import {
+  ANTIGRAVITY_PLANS,
+  isFreeAntigravityPlan,
+  migrateAntigravityAgent,
+} from "@/Lib/Limits/AntigravityRules";
 
 describe("Environment validation", () => {
   const validEnv = {
@@ -130,11 +135,74 @@ describe("MockAgentApi user isolation & state machine", () => {
     const started = await api.startLimit("user-start-test", created.id, fiveHour!.id, {});
     expect(started.limits[0].status).toBe("COOLING");
     expect(started.limits[0].nextResetAt).not.toBeNull();
+    await expect(
+      api.startLimit("user-start-test", created.id, fiveHour!.id, {})
+    ).rejects.toMatchObject({ status: 409 });
     const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     await expect(
       api.startLimit("user-start-test", created.id, fiveHour!.id, {
         startedAt: futureIso,
       })
-    ).rejects.toMatchObject({ status: 400 });
+    ).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe("Antigravity limit rules & migration", () => {
+  it("enforces Free/AI Plus as weekly Gemini only and Pro/Ultra as 4 separate limits", () => {
+    const free = ANTIGRAVITY_PLANS.find((p) => p.key === "free");
+    const plus = ANTIGRAVITY_PLANS.find((p) => p.key === "ai-plus");
+    const pro = ANTIGRAVITY_PLANS.find((p) => p.key === "ai-pro");
+    const ultra = ANTIGRAVITY_PLANS.find((p) => p.key === "ai-ultra");
+
+    expect(isFreeAntigravityPlan("free")).toBe(true);
+    expect(isFreeAntigravityPlan("ai-plus")).toBe(true);
+    expect(isFreeAntigravityPlan("ai-pro")).toBe(false);
+
+    expect(free?.limits).toHaveLength(1);
+    expect(free?.limits[0]).toMatchObject({ type: "WEEKLY", scope: "Gemini models" });
+    expect(plus?.limits).toHaveLength(1);
+    expect(plus?.limits[0]).toMatchObject({ type: "WEEKLY", scope: "Gemini models" });
+
+    expect(pro?.limits).toHaveLength(4);
+    expect(ultra?.limits).toHaveLength(4);
+  });
+
+  it("migrates legacy standard Antigravity agents without losing reset times", () => {
+    const future = new Date(Date.now() + 3600_000).toISOString();
+    const migrated = migrateAntigravityAgent({
+      id: "ag-1",
+      name: "Antigravity",
+      presetKey: "antigravity",
+      plan: "standard",
+      logoUrl: null,
+      purchaseDate: "2026-01-01T00:00:00.000Z",
+      limits: [
+        {
+          id: "l1",
+          type: "FIVE_HOUR",
+          scope: "Quota",
+          anchor: "FIRST_USE",
+          windowMinutes: 300,
+          nextResetAt: future,
+          status: "COOLING",
+          alertsEnabled: true,
+        },
+        {
+          id: "l2",
+          type: "WEEKLY",
+          scope: "Weekly pool",
+          anchor: "FIXED",
+          windowMinutes: null,
+          nextResetAt: future,
+          status: "COOLING",
+          alertsEnabled: false,
+        },
+      ],
+    });
+    expect(migrated.plan).toBe("ai-pro");
+    expect(migrated.limits).toHaveLength(4);
+    expect(migrated.limits[0].nextResetAt).toBe(future);
+    expect(migrated.limits[1].nextResetAt).toBe(future);
+    expect(migrated.limits[1].alertsEnabled).toBe(false);
   });
 });

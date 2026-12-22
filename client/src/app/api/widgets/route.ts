@@ -22,7 +22,9 @@ export async function GET() {
   }
   try {
     const widgets = await getAgentApi().listWidgets(user.id);
-    return NextResponse.json(widgets);
+    return NextResponse.json(widgets, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (error) {
     return handleApiError(error);
   }

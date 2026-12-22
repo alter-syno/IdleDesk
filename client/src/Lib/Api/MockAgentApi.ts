@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/Lib/Database/Prisma";
+import {
+  ANTIGRAVITY_PLANS,
+  ANTIGRAVITY_PRESET_KEY,
+  migrateAntigravityAgent,
+} from "@/Lib/Limits/AntigravityRules";
 import type {
   Agent,
   CreateAgentInput,
@@ -28,7 +32,9 @@ interface UserMockStore {
   recipient: UpdateRecipientInput | null;
 }
 
-const MOCK_STORE_PATH = path.join(os.tmpdir(), "idledesk-mock-store.json");
+function isMemoryOnlyMode(): boolean {
+  return process.env.VITEST === "true";
+}
 
 function hashWidgetToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -184,31 +190,10 @@ const PRESETS: Preset[] = [
     ],
   },
   {
-    key: "antigravity",
+    key: ANTIGRAVITY_PRESET_KEY,
     label: "Antigravity",
     logoUrl: null,
-    plans: [
-      {
-        key: "standard",
-        label: "Standard",
-        limits: [
-          {
-            type: "FIVE_HOUR",
-            scope: "Quota",
-            anchor: "FIRST_USE",
-            windowMinutes: 300,
-            optional: false,
-          },
-          {
-            type: "WEEKLY",
-            scope: "Weekly pool",
-            anchor: "FIXED",
-            windowMinutes: null,
-            optional: false,
-          },
-        ],
-      },
-    ],
+    plans: ANTIGRAVITY_PLANS,
   },
   {
     key: "custom",
@@ -247,50 +232,8 @@ const globalStore = globalThis as typeof globalThis & {
 function getStores(): Map<string, UserMockStore> {
   if (!globalStore.__mockAgentStores) {
     globalStore.__mockAgentStores = new Map();
-    try {
-      if (fs.existsSync(MOCK_STORE_PATH)) {
-        const raw = JSON.parse(fs.readFileSync(MOCK_STORE_PATH, "utf8")) as Record<
-          string,
-          UserMockStore
-        >;
-        for (const [k, v] of Object.entries(raw)) {
-          globalStore.__mockAgentStores.set(k, v);
-        }
-      }
-    } catch {}
   }
   return globalStore.__mockAgentStores;
-}
-
-function saveStores(): void {
-  try {
-    const obj = Object.fromEntries(getStores().entries());
-    fs.writeFileSync(MOCK_STORE_PATH, JSON.stringify(obj), "utf8");
-  } catch {}
-}
-
-function refreshStoresFromDisk(): void {
-  try {
-    if (fs.existsSync(MOCK_STORE_PATH)) {
-      const raw = JSON.parse(fs.readFileSync(MOCK_STORE_PATH, "utf8")) as Record<
-        string,
-        UserMockStore
-      >;
-      const map = getStores();
-      map.clear();
-      for (const [k, v] of Object.entries(raw)) {
-        map.set(k, v);
-      }
-    }
-  } catch {}
-}
-
-function futureIso(minutesFromNow: number): string {
-  return new Date(Date.now() + minutesFromNow * 60_000).toISOString();
-}
-
-function pastIso(minutesAgo: number): string {
-  return new Date(Date.now() - minutesAgo * 60_000).toISOString();
 }
 
 function createInitialStore(): UserMockStore {
@@ -318,18 +261,74 @@ function createInitialStore(): UserMockStore {
   };
 }
 
-function getUserStore(userId: string): UserMockStore {
-  const stores = getStores();
-  let store = stores.get(userId);
-  if (!store) {
-    store = createInitialStore();
-    stores.set(userId, store);
+async function loadUserStore(userId: string): Promise<UserMockStore> {
+  if (isMemoryOnlyMode()) {
+    const stores = getStores();
+    let store = stores.get(userId);
+    if (!store) {
+      store = createInitialStore();
+      stores.set(userId, store);
+    }
+    return store;
   }
-  return store;
+
+  const row = await prisma.mockWorkspace.findUnique({
+    where: { userId },
+  });
+  if (!row) {
+    return createInitialStore();
+  }
+  const parsed = row.data as unknown as Partial<UserMockStore>;
+  const base = createInitialStore();
+  const agents = Array.isArray(parsed.agents)
+    ? parsed.agents.map((a) => migrateAntigravityAgent(a))
+    : base.agents;
+  return {
+    agents,
+    notifications: Array.isArray(parsed.notifications) ? parsed.notifications : base.notifications,
+    preferences: parsed.preferences ?? base.preferences,
+    widgets: Array.isArray(parsed.widgets) ? parsed.widgets : [],
+    recipient: parsed.recipient ?? null,
+  };
 }
 
-function refreshLimits(store: UserMockStore): void {
+async function persistUserStore(userId: string, store: UserMockStore): Promise<void> {
+  if (isMemoryOnlyMode()) {
+    getStores().set(userId, store);
+    return;
+  }
+  const payload = store as unknown as Prisma.InputJsonValue;
+  await prisma.mockWorkspace.upsert({
+    where: { userId },
+    create: { userId, data: payload },
+    update: { data: payload },
+  });
+}
+
+const USER_LOCKS = new Map<string, Promise<void>>();
+
+async function withUserLock<T>(userId: string, task: () => Promise<T>): Promise<T> {
+  const previous = USER_LOCKS.get(userId) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => current);
+  USER_LOCKS.set(userId, chained);
+  await previous;
+  try {
+    return await task();
+  } finally {
+    release();
+    if (USER_LOCKS.get(userId) === chained) {
+      USER_LOCKS.delete(userId);
+    }
+  }
+}
+
+function refreshLimits(store: UserMockStore): boolean {
   const now = Date.now();
+  let changed = false;
   for (const agent of store.agents) {
     for (const limit of agent.limits) {
       if (limit.nextResetAt) {
@@ -338,20 +337,24 @@ function refreshLimits(store: UserMockStore): void {
           if (limit.type === "FIVE_HOUR") {
             limit.status = "READY";
             limit.nextResetAt = null;
+            changed = true;
           } else if (limit.type === "WEEKLY") {
             const next = new Date(target + 7 * 24 * 60 * 60 * 1000);
             limit.nextResetAt = next.toISOString();
             limit.status = "COOLING";
+            changed = true;
           } else if (limit.type === "MONTHLY") {
             const next = new Date(target);
             next.setUTCMonth(next.getUTCMonth() + 1);
             limit.nextResetAt = next.toISOString();
             limit.status = "COOLING";
+            changed = true;
           }
         }
       }
     }
   }
+  return changed;
 }
 
 export class MockAgentApi implements AgentApi {
@@ -362,41 +365,46 @@ export class MockAgentApi implements AgentApi {
   }
 
   async listAgents(userId: string): Promise<Agent[]> {
-    const store = getUserStore(userId);
-    refreshLimits(store);
-    return structuredClone(store.agents);
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      if (refreshLimits(store)) {
+        await persistUserStore(userId, store);
+      }
+      return structuredClone(store.agents);
+    });
   }
 
   async createAgent(userId: string, input: CreateAgentInput): Promise<Agent> {
-    const store = getUserStore(userId);
-    const id = `agent_${crypto.randomUUID().slice(0, 8)}`;
-    const limits: Limit[] = input.limits.map((lim, idx) => ({
-      id: `lim_${id}_${idx}`,
-      type: lim.type,
-      scope: lim.scope,
-      anchor: lim.type === "FIVE_HOUR" ? "FIRST_USE" : "FIXED",
-      windowMinutes: lim.type === "FIVE_HOUR" ? 300 : null,
-      nextResetAt: lim.nextResetAt,
-      status: lim.nextResetAt ? "COOLING" : "READY",
-      alertsEnabled: true,
-    }));
-    const agent: Agent = {
-      id,
-      name: input.name,
-      presetKey: input.presetKey,
-      plan: input.plan,
-      logoUrl: input.logoUrl,
-      purchaseDate: input.purchaseDate,
-      limits,
-    };
-    store.agents.push(agent);
-    saveStores();
-    return structuredClone(agent);
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      const id = `agent_${crypto.randomUUID().slice(0, 8)}`;
+      const limits: Limit[] = input.limits.map((lim, idx) => ({
+        id: `lim_${id}_${idx}`,
+        type: lim.type,
+        scope: lim.scope,
+        anchor: lim.type === "FIVE_HOUR" ? "FIRST_USE" : "FIXED",
+        windowMinutes: lim.type === "FIVE_HOUR" ? 300 : null,
+        nextResetAt: lim.nextResetAt,
+        status: lim.nextResetAt ? "COOLING" : "READY",
+        alertsEnabled: true,
+      }));
+      const agent: Agent = migrateAntigravityAgent({
+        id,
+        name: input.name,
+        presetKey: input.presetKey,
+        plan: input.plan,
+        logoUrl: input.logoUrl,
+        purchaseDate: input.purchaseDate,
+        limits,
+      });
+      store.agents.push(agent);
+      await persistUserStore(userId, store);
+      return structuredClone(agent);
+    });
   }
 
   async getAgent(userId: string, agentId: string): Promise<Agent> {
-    refreshStoresFromDisk();
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     refreshLimits(store);
     const agent = store.agents.find((item) => item.id === agentId);
     if (!agent) {
@@ -406,21 +414,22 @@ export class MockAgentApi implements AgentApi {
   }
 
   async updateAgent(userId: string, agentId: string, input: UpdateAgentInput): Promise<Agent> {
-    const store = getUserStore(userId);
-    const agent = store.agents.find((item) => item.id === agentId);
-    if (!agent) {
+    const store = await loadUserStore(userId);
+    const idx = store.agents.findIndex((item) => item.id === agentId);
+    if (idx === -1) {
       throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
     }
+    const agent = store.agents[idx];
     if (input.name !== undefined) agent.name = input.name;
     if (input.presetKey !== undefined) agent.presetKey = input.presetKey;
     if (input.plan !== undefined) agent.plan = input.plan;
     if (input.logoUrl !== undefined) agent.logoUrl = input.logoUrl;
     if (input.purchaseDate !== undefined) agent.purchaseDate = input.purchaseDate;
     if (input.limits !== undefined) {
-      agent.limits = input.limits.map((lim, idx) => {
-        const existing = agent.limits[idx];
+      agent.limits = input.limits.map((lim, limIdx) => {
+        const existing = agent.limits.find((l) => l.type === lim.type && l.scope === lim.scope);
         return {
-          id: existing?.id ?? `lim_${agentId}_${idx}`,
+          id: existing?.id ?? `lim_${agentId}_${limIdx}`,
           type: lim.type,
           scope: lim.scope,
           anchor: lim.type === "FIVE_HOUR" ? "FIRST_USE" : "FIXED",
@@ -431,17 +440,19 @@ export class MockAgentApi implements AgentApi {
         };
       });
     }
-    return structuredClone(agent);
+    store.agents[idx] = migrateAntigravityAgent(agent);
+    await persistUserStore(userId, store);
+    return structuredClone(store.agents[idx]);
   }
 
   async deleteAgent(userId: string, agentId: string): Promise<void> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     const index = store.agents.findIndex((item) => item.id === agentId);
     if (index === -1) {
       throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
     }
     store.agents.splice(index, 1);
-    saveStores();
+    await persistUserStore(userId, store);
   }
 
   async startLimit(
@@ -450,24 +461,36 @@ export class MockAgentApi implements AgentApi {
     limitId: string,
     input?: StartLimitInput
   ): Promise<Agent> {
-    const store = getUserStore(userId);
-    const agent = store.agents.find((item) => item.id === agentId);
-    if (!agent) {
-      throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
-    }
-    const limit = agent.limits.find((item) => item.id === limitId);
-    if (!limit) {
-      throw new AgentApiError(404, "NOT_FOUND", "Limit not found");
-    }
-    const startMs = input?.startedAt ? new Date(input.startedAt).getTime() : Date.now();
-    if (Number.isNaN(startMs) || startMs > Date.now() + 60_000) {
-      throw new AgentApiError(400, "INVALID_INPUT", "startedAt cannot be in the future");
-    }
-    const minutes = limit.windowMinutes ?? 300;
-    limit.nextResetAt = new Date(startMs + minutes * 60_000).toISOString();
-    limit.status = "COOLING";
-    saveStores();
-    return structuredClone(agent);
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      const agent = store.agents.find((item) => item.id === agentId);
+      if (!agent) {
+        throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
+      }
+      const limit = agent.limits.find((item) => item.id === limitId);
+      if (!limit) {
+        throw new AgentApiError(404, "NOT_FOUND", "Limit not found");
+      }
+      if (limit.type !== "FIVE_HOUR") {
+        throw new AgentApiError(400, "INVALID_INPUT", "Only 5-hour limits can be started");
+      }
+      if (
+        limit.status === "COOLING" &&
+        limit.nextResetAt &&
+        new Date(limit.nextResetAt).getTime() > Date.now()
+      ) {
+        throw new AgentApiError(409, "CONFLICT", "This 5-hour window is already running");
+      }
+      const startMs = input?.startedAt ? new Date(input.startedAt).getTime() : Date.now();
+      if (Number.isNaN(startMs) || startMs > Date.now() + 60_000) {
+        throw new AgentApiError(400, "INVALID_INPUT", "startedAt cannot be in the future");
+      }
+      const minutes = limit.windowMinutes ?? 300;
+      limit.nextResetAt = new Date(startMs + minutes * 60_000).toISOString();
+      limit.status = "COOLING";
+      await persistUserStore(userId, store);
+      return structuredClone(agent);
+    });
   }
 
   async updateLimit(
@@ -476,7 +499,7 @@ export class MockAgentApi implements AgentApi {
     limitId: string,
     input: UpdateLimitInput
   ): Promise<Agent> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     const agent = store.agents.find((item) => item.id === agentId);
     if (!agent) {
       throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
@@ -488,12 +511,12 @@ export class MockAgentApi implements AgentApi {
     limit.nextResetAt = input.nextResetAt;
     limit.status = input.nextResetAt ? "COOLING" : "READY";
     limit.alertsEnabled = input.alertsEnabled;
-    saveStores();
+    await persistUserStore(userId, store);
     return structuredClone(agent);
   }
 
   async listNotifications(userId: string, cursor?: string): Promise<NotificationsPage> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
     const pageSize = 20;
     const items = store.notifications.slice(start, start + pageSize);
@@ -506,90 +529,152 @@ export class MockAgentApi implements AgentApi {
   }
 
   async markNotificationRead(userId: string, notificationId: string): Promise<void> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     const notif = store.notifications.find((item) => item.id === notificationId);
     if (!notif) {
       throw new AgentApiError(404, "NOT_FOUND", "Notification not found");
     }
     notif.readAt = notif.readAt ?? new Date().toISOString();
+    await persistUserStore(userId, store);
   }
 
   async getPreferences(userId: string): Promise<Preferences> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     return structuredClone(store.preferences);
   }
 
   async updatePreferences(userId: string, input: Preferences): Promise<Preferences> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     store.preferences = structuredClone(input);
+    await persistUserStore(userId, store);
     return structuredClone(store.preferences);
   }
 
   async updateRecipient(userId: string, input: UpdateRecipientInput): Promise<void> {
-    const store = getUserStore(userId);
+    const store = await loadUserStore(userId);
     store.recipient = { ...input };
+    await persistUserStore(userId, store);
   }
 
   async listWidgets(userId: string): Promise<Widget[]> {
-    refreshStoresFromDisk();
-    const store = getUserStore(userId);
-    return store.widgets.map(({ id, label, createdAt }) => ({ id, label, createdAt }));
+    if (isMemoryOnlyMode()) {
+      const store = await loadUserStore(userId);
+      return store.widgets.map(({ id, label, prefix, createdAt }) => ({
+        id,
+        label,
+        prefix,
+        createdAt,
+      }));
+    }
+    const rows = await prisma.mockWidgetToken.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      label: row.label,
+      prefix: row.prefix,
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 
   async createWidget(userId: string, input: CreateWidgetInput): Promise<Widget> {
-    refreshStoresFromDisk();
-    const store = getUserStore(userId);
     const rawToken = crypto.randomBytes(32).toString("base64url");
-    const widget: Widget & { tokenHash: string } = {
-      id: `widget_${crypto.randomUUID().slice(0, 8)}`,
-      label: input.label,
-      createdAt: new Date().toISOString(),
-      tokenHash: hashWidgetToken(rawToken),
-    };
-    store.widgets.unshift(widget);
-    saveStores();
+    const prefix = rawToken.slice(0, 8);
+    const id = `widget_${crypto.randomUUID().slice(0, 8)}`;
+    const tokenHash = hashWidgetToken(rawToken);
+
+    if (isMemoryOnlyMode()) {
+      const store = await loadUserStore(userId);
+      const createdAt = new Date().toISOString();
+      store.widgets.unshift({ id, label: input.label, prefix, createdAt, tokenHash });
+      await persistUserStore(userId, store);
+      return { id, label: input.label, prefix, createdAt, token: rawToken };
+    }
+
+    const row = await prisma.mockWidgetToken.create({
+      data: {
+        id,
+        userId,
+        label: input.label,
+        prefix,
+        tokenHash,
+      },
+    });
     return {
-      id: widget.id,
-      label: widget.label,
-      createdAt: widget.createdAt,
+      id: row.id,
+      label: row.label,
+      prefix: row.prefix,
+      createdAt: row.createdAt.toISOString(),
       token: rawToken,
     };
   }
 
   async deleteWidget(userId: string, widgetId: string): Promise<void> {
-    refreshStoresFromDisk();
-    const store = getUserStore(userId);
-    const index = store.widgets.findIndex((item) => item.id === widgetId);
-    if (index === -1) {
+    if (isMemoryOnlyMode()) {
+      const store = await loadUserStore(userId);
+      const index = store.widgets.findIndex((item) => item.id === widgetId);
+      if (index === -1) {
+        throw new AgentApiError(404, "NOT_FOUND", "Widget not found");
+      }
+      store.widgets.splice(index, 1);
+      await persistUserStore(userId, store);
+      return;
+    }
+
+    const deleted = await prisma.mockWidgetToken.deleteMany({
+      where: { id: widgetId, userId },
+    });
+    if (deleted.count === 0) {
       throw new AgentApiError(404, "NOT_FOUND", "Widget not found");
     }
-    store.widgets.splice(index, 1);
-    saveStores();
   }
 
   async getPublicWidget(token: string): Promise<PublicWidget> {
-    refreshStoresFromDisk();
     const targetHash = hashWidgetToken(token);
-    const stores = getStores();
-    for (const store of stores.values()) {
-      const match = store.widgets.find((item) => item.tokenHash === targetHash);
-      if (match) {
-        refreshLimits(store);
-        return {
-          items: store.agents.flatMap((agent) =>
-            agent.limits.map((limit) => ({
-              agentName: agent.name,
-              logoUrl: agent.logoUrl,
-              type: limit.type,
-              scope: limit.scope,
-              nextResetAt: limit.nextResetAt,
-              status: limit.status,
-            }))
-          ),
-        };
+
+    if (isMemoryOnlyMode()) {
+      for (const store of getStores().values()) {
+        const match = store.widgets.find((item) => item.tokenHash === targetHash);
+        if (match) {
+          refreshLimits(store);
+          return {
+            items: store.agents.flatMap((agent) =>
+              agent.limits.map((limit) => ({
+                agentName: agent.name,
+                logoUrl: agent.logoUrl,
+                type: limit.type,
+                scope: limit.scope,
+                nextResetAt: limit.nextResetAt,
+                status: limit.status,
+              }))
+            ),
+          };
+        }
       }
+      throw new AgentApiError(404, "NOT_FOUND", "Widget token not found");
     }
-    throw new AgentApiError(404, "NOT_FOUND", "Widget token not found");
+
+    const match = await prisma.mockWidgetToken.findUnique({
+      where: { tokenHash: targetHash },
+    });
+    if (!match) {
+      throw new AgentApiError(404, "NOT_FOUND", "Widget token not found");
+    }
+    const store = await loadUserStore(match.userId);
+    refreshLimits(store);
+    return {
+      items: store.agents.flatMap((agent) =>
+        agent.limits.map((limit) => ({
+          agentName: agent.name,
+          logoUrl: agent.logoUrl,
+          type: limit.type,
+          scope: limit.scope,
+          nextResetAt: limit.nextResetAt,
+          status: limit.status,
+        }))
+      ),
+    };
   }
 
   async unsubscribe(token: string): Promise<void> {
@@ -599,6 +684,13 @@ export class MockAgentApi implements AgentApi {
   }
 
   async deleteAccount(userId: string): Promise<void> {
-    getStores().delete(userId);
+    if (isMemoryOnlyMode()) {
+      getStores().delete(userId);
+      return;
+    }
+    await Promise.all([
+      prisma.mockWidgetToken.deleteMany({ where: { userId } }),
+      prisma.mockWorkspace.deleteMany({ where: { userId } }),
+    ]);
   }
 }

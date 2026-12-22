@@ -9,6 +9,8 @@ use crate::models::agent::{LimitType, Status};
 pub struct Widget {
     pub id: String,
     pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
     pub created_at: DateTime<Utc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
@@ -21,6 +23,8 @@ pub struct WidgetDoc {
     pub id: String,
     pub user_id: String,
     pub label: String,
+    #[serde(default)]
+    pub prefix: Option<String>,
     pub token_hash: String,
     pub created_at: DateTime<Utc>,
 }

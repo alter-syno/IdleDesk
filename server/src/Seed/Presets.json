@@ -198,80 +198,12 @@
     "logoUrl": null,
     "plans": [
       {
-        "key": "ai-pro",
-        "label": "AI Pro",
-        "limits": [
-          {
-            "type": "FIVE_HOUR",
-            "scope": "Gemini",
-            "anchor": "FIXED",
-            "windowMinutes": 300,
-            "optional": false
-          },
-          {
-            "type": "WEEKLY",
-            "scope": "Gemini",
-            "anchor": "FIXED",
-            "windowMinutes": null,
-            "optional": false
-          },
-          {
-            "type": "FIVE_HOUR",
-            "scope": "Claude/GPT",
-            "anchor": "FIXED",
-            "windowMinutes": 300,
-            "optional": false
-          },
-          {
-            "type": "WEEKLY",
-            "scope": "Claude/GPT",
-            "anchor": "FIXED",
-            "windowMinutes": null,
-            "optional": false
-          }
-        ]
-      },
-      {
-        "key": "ai-ultra",
-        "label": "AI Ultra",
-        "limits": [
-          {
-            "type": "FIVE_HOUR",
-            "scope": "Gemini",
-            "anchor": "FIXED",
-            "windowMinutes": 300,
-            "optional": false
-          },
-          {
-            "type": "WEEKLY",
-            "scope": "Gemini",
-            "anchor": "FIXED",
-            "windowMinutes": null,
-            "optional": false
-          },
-          {
-            "type": "FIVE_HOUR",
-            "scope": "Claude/GPT",
-            "anchor": "FIXED",
-            "windowMinutes": 300,
-            "optional": false
-          },
-          {
-            "type": "WEEKLY",
-            "scope": "Claude/GPT",
-            "anchor": "FIXED",
-            "windowMinutes": null,
-            "optional": false
-          }
-        ]
-      },
-      {
         "key": "free",
         "label": "Free",
         "limits": [
           {
             "type": "WEEKLY",
-            "scope": "",
+            "scope": "Gemini models",
             "anchor": "FIXED",
             "windowMinutes": null,
             "optional": false
@@ -280,11 +212,79 @@
       },
       {
         "key": "ai-plus",
-        "label": "AI Plus",
+        "label": "Google AI Plus",
         "limits": [
           {
             "type": "WEEKLY",
-            "scope": "",
+            "scope": "Gemini models",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "ai-pro",
+        "label": "Google AI Pro",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Gemini models",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Gemini models",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          },
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Claude & GPT models",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Claude & GPT models",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "ai-ultra",
+        "label": "Google AI Ultra",
+        "limits": [
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Gemini models",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Gemini models",
+            "anchor": "FIXED",
+            "windowMinutes": null,
+            "optional": false
+          },
+          {
+            "type": "FIVE_HOUR",
+            "scope": "Claude & GPT models",
+            "anchor": "FIRST_USE",
+            "windowMinutes": 300,
+            "optional": false
+          },
+          {
+            "type": "WEEKLY",
+            "scope": "Claude & GPT models",
             "anchor": "FIXED",
             "windowMinutes": null,
             "optional": false

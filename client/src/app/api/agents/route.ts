@@ -16,7 +16,9 @@ export async function GET() {
   }
   try {
     const agents = await getAgentApi().listAgents(user.id);
-    return NextResponse.json(agents);
+    return NextResponse.json(agents, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (error) {
     return handleApiError(error);
   }

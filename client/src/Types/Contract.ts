@@ -67,6 +67,7 @@ export interface Preferences {
 export interface Widget {
   id: string;
   label: string;
+  prefix?: string;
   createdAt: string;
   token?: string;
 }

@@ -168,7 +168,7 @@ export function DashboardView() {
   }, [agents, nowMs]);
 
   async function handleStartConfirm() {
-    if (!startTarget) return;
+    if (!startTarget || starting) return;
     setStarting(true);
     try {
       const res = await apiFetch(
@@ -181,10 +181,13 @@ export function DashboardView() {
           body: JSON.stringify({}),
         }
       );
+      const data = (await res.json().catch(() => null)) as
+        Agent | { error?: { message?: string } } | null;
       if (!res.ok) {
-        throw new Error("Could not start window");
+        const msg = (data as { error?: { message?: string } } | null)?.error?.message;
+        throw new Error(msg ?? `Could not start window (${res.status})`);
       }
-      const updated = (await res.json()) as Agent;
+      const updated = data as Agent;
       setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       toast.success(`Started ${startTarget.agent.name} ${startTarget.limit.scope} window`);
       setStartTarget(null);

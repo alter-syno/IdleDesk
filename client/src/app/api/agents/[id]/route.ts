@@ -21,7 +21,9 @@ export async function GET(_request: Request, context: RouteContext) {
   const { id } = await context.params;
   try {
     const agent = await getAgentApi().getAgent(user.id, id);
-    return NextResponse.json(agent);
+    return NextResponse.json(agent, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (error) {
     return handleApiError(error);
   }

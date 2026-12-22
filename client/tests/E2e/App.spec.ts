@@ -57,7 +57,7 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
   browser,
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const suffix = Date.now().toString(36);
   const email = `e2e_${suffix}@example.com`;
   const username = `e2e_${suffix}`;
@@ -104,8 +104,56 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
   });
   expect(createAgentRes.status()).toBe(201);
 
+  for (let i = 2; i <= 5; i++) {
+    const extraRes = await page.request.post("/api/agents", {
+      headers: { Origin: "http://127.0.0.1:3000" },
+      data: {
+        name: `Agent ${i}`,
+        presetKey: "cursor",
+        plan: "pro",
+        logoUrl: null,
+        purchaseDate: new Date().toISOString(),
+        limits: [
+          {
+            type: "FIVE_HOUR",
+            scope: "Session",
+            nextResetAt: null,
+          },
+        ],
+      },
+    });
+    expect(extraRes.status()).toBe(201);
+  }
+
   await page.goto("/dashboard");
   await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText("Agent 5").first()).toBeVisible({ timeout: 10000 });
+  await page.reload();
+  await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText("Agent 5").first()).toBeVisible({ timeout: 10000 });
+
+  await page.getByRole("button", { name: "Start", exact: true }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start window" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 10000 });
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(3, {
+    timeout: 10000,
+  });
+
+  await page.locator("a[aria-label='Profile settings']").hover();
+  const overflowDesktop = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(overflowDesktop).toBe(false);
+
+  await page.goto("/agents/new");
+  await page.getByRole("button", { name: "Antigravity" }).click();
+  await page.getByRole("button", { name: "Free" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Gemini models")).toBeVisible();
+  await expect(page.getByText("Claude & GPT models")).toHaveCount(0);
+
+  await page.goto("/dashboard");
 
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
@@ -118,14 +166,32 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
   await page.goto("/settings");
   await expect(page.getByText("Sidebar preview")).toBeVisible({ timeout: 10000 });
 
-  await page.setViewportSize({ width: 375, height: 700 });
+  await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/dashboard");
-  await expect(page.getByText("Claude Code").first()).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole("link", { name: "Claude Code", exact: true })).toBeVisible({
+    timeout: 10000,
+  });
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Claude Code", exact: true })).toBeVisible({
+    timeout: 10000,
+  });
+
+  await page.locator("a[aria-label='Profile settings']").hover();
+  const overflowMobile = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(overflowMobile).toBe(false);
+
+  await page.goto("/dashboard");
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.goto("/embeds");
+  await expect(page.getByRole("heading", { name: "Active tokens" })).toBeVisible({
+    timeout: 10000,
+  });
   await page.fill("#widget-label", "Notion Sidebar");
-  await page.click("button[type='submit']");
+  await expect(page.locator("#widget-label")).toHaveValue("Notion Sidebar");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
 
   await page.fill("#reauth-password", password);
   await page.click("[role='dialog'] button[type='submit']");
@@ -136,6 +202,11 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
   expect(token.length).toBeGreaterThan(16);
 
   await expect(page.locator("iframe[title='Widget live preview']")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText("Notion Sidebar")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText(`${token.slice(0, 8)}••••`)).toBeVisible();
+  await expect(page.getByText(token)).toHaveCount(0);
 
   const embedSrc = `http://127.0.0.1:3000/embed/${encodeURIComponent(token)}?theme=light&size=standard`;
   const html = `<!doctype html><html><body style="font-family:sans-serif;padding:24px;background:#f3f4f6"><h3>External Site (localhost:3456)</h3><iframe src="${embedSrc}" width="340" height="240" style="border:0;border-radius:12px;"></iframe></body></html>`;
@@ -151,7 +222,7 @@ test("widget token create, cross-origin iframe embed, and revoke flow", async ({
     await anonPage.goto("http://localhost:3456/");
     const frame = anonPage.frameLocator("iframe");
     await expect(frame.getByText("Claude Code")).toBeVisible({ timeout: 10000 });
-    await expect(frame.getByText(/\d+h \d+m|\d+m \d+s/)).toBeVisible();
+    await expect(frame.getByText(/\d+h \d+m|\d+m \d+s/).first()).toBeVisible();
   } finally {
     await anonContext.close();
     await new Promise<void>((resolve) => extServer.close(() => resolve()));

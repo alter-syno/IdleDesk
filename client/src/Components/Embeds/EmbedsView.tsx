@@ -287,7 +287,14 @@ Script.complete();`;
             {widgets.map((widget) => (
               <div key={widget.id} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <p className="text-sm font-medium">{widget.label}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium">{widget.label}</p>
+                    {widget.prefix ? (
+                      <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                        {widget.prefix}••••
+                      </code>
+                    ) : null}
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     Created {new Date(widget.createdAt).toLocaleDateString()}
                   </p>

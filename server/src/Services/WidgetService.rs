@@ -40,6 +40,7 @@ impl WidgetService {
             .map(|d| Widget {
                 id: d.id,
                 label: d.label,
+                prefix: d.prefix,
                 created_at: d.created_at,
                 token: None,
             })
@@ -60,6 +61,7 @@ impl WidgetService {
         }
 
         let raw_token = generate_widget_token();
+        let prefix: String = raw_token.chars().take(8).collect();
         let token_hash = hash_token(&raw_token);
         let id = ObjectId::new().to_hex();
         let created_at = Utc::now();
@@ -68,6 +70,7 @@ impl WidgetService {
             id: id.clone(),
             user_id: user_id.to_string(),
             label: req.label.trim().to_string(),
+            prefix: Some(prefix.clone()),
             token_hash,
             created_at,
         };
@@ -76,6 +79,7 @@ impl WidgetService {
         Ok(Widget {
             id,
             label: doc.label,
+            prefix: Some(prefix),
             created_at,
             token: Some(raw_token),
         })
