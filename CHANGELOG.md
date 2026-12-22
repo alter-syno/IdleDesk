@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.2] - 2026-12-23
+### Fixed
+- Persisted `MockWorkspace` and `MockWidgetToken` (hashed token + `prefix`) in Supabase Postgres (`0003_mock_workspace` migration with RLS), added per-user async locking + conditional persistence in `MockAgentApi`, and set `Cache-Control: no-store, max-age=0` on `/api/agents`, `/api/agents/[id]`, and `/api/widgets` so agents and widget tokens survive refreshes and restarts.
+- Added `400`/`409` validation in `MockAgentApi.startLimit`, double-click guards (`starting`/`busy`), and server error message surfacing for the `"Start window"` action.
+- Rewrote `Tooltip` to render in a `document.body` portal with `position: fixed`, viewport collision clamping (`max-w-[min(280px,calc(100vw-24px))]`), zero layout shift, and tap-to-open support on touch screens.
+- Centralized Antigravity plan/limit rules in `client/src/Lib/Limits/AntigravityRules.ts` (`free`, `ai-plus`, `ai-pro`, `ai-ultra`), hid 5-hour and Claude/GPT controls on Free/AI Plus, added non-destructive legacy migration, and aligned `server/src/Seed/Presets.json`.
+
+### Changed
+- Added centralized Motion configuration (`client/src/Lib/Motion.ts`) and reusable primitives (`PageTransition`, `SkeletonCrossfade`, `AnimatedList`, `AnimatedListItem`, `SlidingIndicator`, `ActionButton`, `ResetReadyPulse`) respecting `prefers-reduced-motion` and animating `transform`/`opacity` and `layout`.
+- Added sliding indicators on sidebar navigation, Reset Rail mode switch, wizard preset/plan selectors, `Switch`, and `ThemeSwitch`; added Start-button-to-countdown morph, timeline bar growth from `Now`, and one-shot `Ready` logo pulse.
+- Replaced placeholder SVGs with official brand assets (`client/public/brand/idledesk-icon.png`, `home-hero.png`, `auth-visual.png`), resized favicons/Apple/manifest icons (`icon.png`, `apple-icon.png`, `favicon.ico`, `icon-192.png`), and added `client/public/og/*.png` social previews.
+- Added `NEXT_PUBLIC_SITE_URL` (`metadataBase`), Google Search Console verification tag, per-page canonical/Open Graph/Twitter metadata (`client/src/Lib/Seo.ts`), `noindex` on private/auth/embed routes, `sitemap.ts`, `robots.ts`, `WebSite`/`SoftwareApplication` JSON-LD on `/`, and three guide pages (`/guides/claude-code-limits`, `/guides/cursor-limits`, `/guides/antigravity-limits`).
+
 ## [1.0.1] - 2026-12-22
 ### Fixed
 - Fixed Google OAuth re-authentication in `ReauthDialog` and `EmbedsView` so OAuth users can create and revoke widget tokens without losing form state.
