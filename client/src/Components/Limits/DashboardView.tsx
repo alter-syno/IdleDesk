@@ -636,26 +636,6 @@ export function DashboardView() {
                       ) : null}
                     </AnimatePresence>
 
-                    {limit.type === "WEEKLY" || limit.type === "MONTHLY" ? (
-                      <Tooltip
-                        content={`Hit your ${formatLimitTypeLabel(
-                          limit.type
-                        ).toLowerCase()} limit? Set or update its reset time.`}
-                      >
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          onClick={() => {
-                            setFixedHitTarget({ agent, limit });
-                            setFixedResetValue(defaultFixedResetInput(limit));
-                          }}
-                        >
-                          <Flame className="size-3 text-soon" />I hit my limit
-                        </Button>
-                      </Tooltip>
-                    ) : null}
-
                     <div className="flex items-center gap-1 rounded-[10px] border border-border bg-secondary/40 p-0.5">
                       <Tooltip content={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}>
                         <Button
