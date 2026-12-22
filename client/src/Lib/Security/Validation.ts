@@ -22,17 +22,24 @@ export const usernameSchema = z
   .toLowerCase()
   .regex(/^[a-z0-9_-]{3,30}$/, "Username must be 3-30 characters (a-z, 0-9, _, -)");
 
-export function createAvatarImageSchema() {
+export function createAvatarImageSchema(currentUserImage?: string | null) {
   const cloudName = getEnv().CLOUDINARY_CLOUD_NAME;
   return z
     .string()
     .trim()
     .nullable()
     .optional()
-    .refine((value) => isAllowedAvatarImage(value, cloudName), {
+    .refine((value) => isAllowedAvatarImage(value, cloudName, currentUserImage), {
       message: "Invalid profile image selection",
     });
 }
+
+export const completeProfileSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(80),
+  username: usernameSchema,
+  password: passwordSchema,
+  image: z.string().trim().min(1, "Profile picture is required"),
+});
 
 export const signUpSchema = z.object({
   email: emailSchema,

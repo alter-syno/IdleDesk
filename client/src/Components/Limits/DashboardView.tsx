@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Play, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRight, Info, Play, Plus, RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -9,6 +9,7 @@ import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
+import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import {
   formatCountdown,
@@ -228,13 +229,16 @@ export function DashboardView() {
       </div>
 
       <section aria-labelledby="available-heading" className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5">
           <h2
             id="available-heading"
             className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
             Available now ({readyItems.length})
           </h2>
+          <Tooltip content="Limits that are ready to use or waiting for you to start a 5-hour window.">
+            <Info className="size-3.5 text-muted-foreground" />
+          </Tooltip>
         </div>
 
         {readyItems.length === 0 ? (
@@ -242,16 +246,21 @@ export function DashboardView() {
             No limits are currently idle.
           </div>
         ) : (
-          <div className="divide-y divide-border rounded-md border border-border bg-card">
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">
             {readyItems.map(({ agent, limit }) => (
               <motion.div
                 layout
                 key={limit.id}
                 transition={{ duration: 0.18 }}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <AgentLogo name={agent.name} logoUrl={agent.logoUrl} size="sm" />
+                  <AgentLogo
+                    name={agent.name}
+                    logoUrl={agent.logoUrl}
+                    presetKey={agent.presetKey}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
@@ -269,23 +278,27 @@ export function DashboardView() {
 
                 <div className="flex items-center gap-2">
                   {limit.type === "FIVE_HOUR" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setStartTarget({ agent, limit })}
-                    >
-                      <Play className="size-3.5" />
-                      Start window
-                    </Button>
+                    <Tooltip content="Start the 5-hour cooldown timer from right now">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setStartTarget({ agent, limit })}
+                      >
+                        <Play className="size-3.5" />
+                        Start window
+                      </Button>
+                    </Tooltip>
                   ) : null}
-                  <Link
-                    href={`/agents/${agent.id}`}
-                    className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                    aria-label={`View ${agent.name}`}
-                  >
-                    <ArrowRight className="size-4" />
-                  </Link>
+                  <Tooltip content={`Open ${agent.name} details`}>
+                    <Link
+                      href={`/agents/${agent.id}`}
+                      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label={`View ${agent.name}`}
+                    >
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Tooltip>
                 </div>
               </motion.div>
             ))}
@@ -294,13 +307,16 @@ export function DashboardView() {
       </section>
 
       <section aria-labelledby="cooling-heading" className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5">
           <h2
             id="cooling-heading"
             className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
             Cooling down ({coolingItems.length})
           </h2>
+          <Tooltip content="Active cooldowns ordered by soonest reset time.">
+            <Info className="size-3.5 text-muted-foreground" />
+          </Tooltip>
         </div>
 
         {coolingItems.length === 0 ? (
@@ -308,7 +324,7 @@ export function DashboardView() {
             All tracked limits are available.
           </div>
         ) : (
-          <div className="divide-y divide-border rounded-md border border-border bg-card">
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">
             {coolingItems.map(({ agent, limit }) => {
               const threshold = prefs.soonMinutes[limit.type] ?? 30;
               const soon = isSoon(limit.nextResetAt, nowMs, threshold);
@@ -319,10 +335,15 @@ export function DashboardView() {
                   layout
                   key={limit.id}
                   transition={{ duration: 0.18 }}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <AgentLogo name={agent.name} logoUrl={agent.logoUrl} size="sm" />
+                    <AgentLogo
+                      name={agent.name}
+                      logoUrl={agent.logoUrl}
+                      presetKey={agent.presetKey}
+                      size="sm"
+                    />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
@@ -346,13 +367,15 @@ export function DashboardView() {
                     <span className="font-mono text-sm font-medium tabular-nums">
                       {formatCountdown(limit.nextResetAt, nowMs)}
                     </span>
-                    <Link
-                      href={`/agents/${agent.id}`}
-                      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                      aria-label={`View ${agent.name}`}
-                    >
-                      <ArrowRight className="size-4" />
-                    </Link>
+                    <Tooltip content={`Open ${agent.name} details`}>
+                      <Link
+                        href={`/agents/${agent.id}`}
+                        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label={`View ${agent.name}`}
+                      >
+                        <ArrowRight className="size-4" />
+                      </Link>
+                    </Tooltip>
                   </div>
                 </motion.div>
               );

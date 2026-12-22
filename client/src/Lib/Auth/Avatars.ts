@@ -25,12 +25,20 @@ export function getDefaultAvatarForUser(userId: string): string {
 
 export function isAllowedAvatarImage(
   image: string | null | undefined,
-  cloudinaryCloudName?: string
+  cloudinaryCloudName?: string,
+  currentUserImage?: string | null
 ): boolean {
   if (!image) {
     return true;
   }
   if (AVATAR_PATHS.includes(image)) {
+    return true;
+  }
+  if (
+    currentUserImage &&
+    image === currentUserImage &&
+    image.startsWith("https://lh3.googleusercontent.com/")
+  ) {
     return true;
   }
   if (cloudinaryCloudName) {

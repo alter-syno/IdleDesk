@@ -66,7 +66,9 @@ const providers = [
         id: user.id,
         email: user.email,
         name: user.name ?? user.username,
+        username: user.username,
         image: user.image ?? getDefaultAvatarForUser(user.id),
+        profileCompleted: user.profileCompleted,
         sessionVersion: user.sessionVersion,
       };
     },
@@ -228,7 +230,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           sessionVersion: true,
           email: true,
           name: true,
+          username: true,
           image: true,
+          profileCompleted: true,
         },
       });
 
@@ -238,7 +242,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       token.email = dbUser.email;
       token.name = dbUser.name;
+      token.username = dbUser.username;
       token.picture = dbUser.image ?? getDefaultAvatarForUser(token.sub);
+      token.profileCompleted = dbUser.profileCompleted;
       return token;
     },
 
@@ -248,6 +254,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.email = token.email ?? "";
         session.user.name = token.name ?? "";
         session.user.image = token.picture ?? getDefaultAvatarForUser(token.sub);
+        (session.user as { username?: string }).username =
+          (token.username as string | undefined) ?? "";
+        (session.user as { profileCompleted?: boolean }).profileCompleted = Boolean(
+          token.profileCompleted
+        );
         (session as { lastReauthAt?: number }).lastReauthAt =
           (token.lastReauthAt as number | undefined) ?? 0;
       }

@@ -85,6 +85,7 @@ export async function POST(request: Request) {
       name,
       passwordHash,
       image: imageCheck.data ?? null,
+      profileCompleted: true,
       emailVerified: env.ALLOW_UNVERIFIED_SIGNUP ? new Date() : null,
     },
   });

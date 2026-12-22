@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Info, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -7,9 +8,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { BrandMark } from "@/Components/Shell/BrandMark";
+import { GoogleIcon } from "@/Components/Shell/GoogleIcon";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
+import { Tooltip } from "@/Components/Ui/Tooltip";
 
 const ERROR_MESSAGES: Record<string, string> = {
   CredentialsSignin: "Invalid email or password.",
@@ -73,38 +76,49 @@ export function SignInForm({
         <Link href="/" className="inline-flex justify-center">
           <BrandMark />
         </Link>
-        <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
         <p className="text-sm text-muted-foreground">
-          Enter your credentials to view your agent timers.
+          Sign in to manage your AI coding agent timers and alerts.
         </p>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-xs space-y-4">
         {googleEnabled ? (
           <>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => signIn("google", { callbackUrl })}
-            >
-              Continue with Google
-            </Button>
+            <Tooltip content="Automatically signs in or creates your account with Google.">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 w-full gap-2.5 font-medium"
+                onClick={() => signIn("google", { callbackUrl })}
+              >
+                <GoogleIcon className="size-4" />
+                Continue with Google
+              </Button>
+            </Tooltip>
             <div className="relative flex items-center py-1">
               <div className="flex-grow border-t border-border" />
-              <span className="mx-3 text-xs text-muted-foreground">or</span>
+              <span className="mx-3 text-[11px] uppercase tracking-wider text-muted-foreground">
+                or email
+              </span>
               <div className="flex-grow border-t border-border" />
             </div>
           </>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="space-y-1.5">
-            <Label htmlFor="signin-email">Email</Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="signin-email">Email</Label>
+              <Tooltip content="The email address associated with your workspace account.">
+                <Info className="size-3 text-muted-foreground" />
+              </Tooltip>
+            </div>
             <Input
               id="signin-email"
               type="email"
               autoComplete="email"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -116,7 +130,7 @@ export function SignInForm({
               <Label htmlFor="signin-password">Password</Label>
               <Link
                 href="/forgot-password"
-                className="text-xs text-muted-foreground hover:underline"
+                className="text-xs text-muted-foreground hover:text-foreground hover:underline"
               >
                 Forgot password?
               </Link>
@@ -130,12 +144,22 @@ export function SignInForm({
             />
           </div>
 
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+          {error ? (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {error}
+            </p>
+          ) : null}
 
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" className="h-10 w-full" disabled={loading}>
             {loading ? "Signing in..." : "Sign in"}
+            <ArrowRight className="size-4" />
           </Button>
         </form>
+
+        <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-muted-foreground">
+          <ShieldCheck className="size-3.5 text-[#5BB8FF]" />
+          <span>Protected by rate limiting and Argon2id</span>
+        </div>
       </div>
 
       {allowSignup ? (

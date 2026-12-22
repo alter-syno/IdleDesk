@@ -18,10 +18,13 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { CompleteProfileModal } from "@/Components/Dialogs/CompleteProfileModal";
+import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { CommandMenu } from "@/Components/Shell/CommandMenu";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
 import { Button } from "@/Components/Ui/Button";
+import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch, subscribeColdStart } from "@/Lib/Api/BrowserFetch";
 import { cn } from "@/Lib/Utils";
 import type { NotificationsPage } from "@/Types/Contract";
@@ -29,24 +32,54 @@ import type { NotificationsPage } from "@/Types/Contract";
 interface AppShellProps {
   user: {
     name: string;
+    username: string;
     email: string;
     image: string;
+    profileCompleted: boolean;
   };
+  cloudinaryEnabled: boolean;
   children: React.ReactNode;
 }
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/agents/new", label: "Add agent", icon: Plus },
-  { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/embeds", label: "Embeds", icon: Code2 },
-  { href: "/settings", label: "Settings", icon: Settings },
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    tip: "Live agent cooldowns and ready windows",
+  },
+  {
+    href: "/agents/new",
+    label: "Add agent",
+    icon: Plus,
+    tip: "Track a new AI coding assistant",
+  },
+  {
+    href: "/notifications",
+    label: "Notifications",
+    icon: Bell,
+    tip: "Recent reset, soon, and today alerts",
+  },
+  {
+    href: "/embeds",
+    label: "Embeds",
+    icon: Code2,
+    tip: "Notion iframe, iOS Scriptable, and PWA widgets",
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: Settings,
+    tip: "Profile, timezone, alert preferences, and security",
+  },
 ];
 
-export function AppShell({ user, children }: AppShellProps) {
+export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [waking, setWaking] = useState(false);
   const seenNotifIds = useRef<Set<string>>(new Set());
@@ -92,13 +125,18 @@ export function AppShell({ user, children }: AppShellProps) {
     };
   }, [pathname]);
 
+  async function handleConfirmSignOut() {
+    setLoggingOut(true);
+    await signOut({ callbackUrl: "/sign-in" });
+  }
+
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between p-3">
       <div className="space-y-4">
-        <div className="flex items-center justify-between px-2 py-1">
+        <div className="flex items-center justify-between px-2 py-1.5">
           <Link
             href="/dashboard"
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark />
           </Link>
@@ -111,34 +149,39 @@ export function AppShell({ user, children }: AppShellProps) {
               pathname === item.href ||
               (item.href !== "/dashboard" && pathname.startsWith(item.href));
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setDrawerOpen(false)}
-                className={cn(
-                  "flex items-center justify-between rounded-md px-2.5 py-2 text-sm transition-colors",
-                  active
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
-                )}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="size-4 shrink-0" />
-                  <span>{item.label}</span>
-                </span>
-                {item.href === "/notifications" && unreadCount > 0 ? (
-                  <span className="inline-flex min-w-5 items-center justify-center rounded-sm bg-primary px-1.5 py-0.5 text-[11px] font-medium text-primary-foreground">
-                    {unreadCount}
+              <Tooltip key={item.href} content={item.tip} side="right" className="w-full">
+                <Link
+                  href={item.href}
+                  onClick={() => setDrawerOpen(false)}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors",
+                    active
+                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-2xs"
+                      : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+                  )}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="size-4 shrink-0" />
+                    <span>{item.label}</span>
                   </span>
-                ) : null}
-              </Link>
+                  {item.href === "/notifications" && unreadCount > 0 ? (
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#5BB8FF] px-1.5 py-0.5 text-[11px] font-semibold text-black">
+                      {unreadCount}
+                    </span>
+                  ) : null}
+                </Link>
+              </Tooltip>
             );
           })}
         </nav>
       </div>
 
-      <div className="border-t border-sidebar-border pt-3 space-y-2">
-        <div className="flex items-center gap-2.5 px-2 py-1">
+      <div className="space-y-2 border-t border-sidebar-border pt-3">
+        <Link
+          href="/settings"
+          onClick={() => setDrawerOpen(false)}
+          className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-sidebar-accent/60"
+        >
           <img
             src={user.image}
             alt={user.name}
@@ -148,17 +191,19 @@ export function AppShell({ user, children }: AppShellProps) {
             <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           </div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start text-muted-foreground"
-          onClick={() => signOut({ callbackUrl: "/sign-in" })}
-        >
-          <LogOut className="size-4" />
-          Sign out
-        </Button>
+        </Link>
+        <Tooltip content="Sign out of your current session" side="right" className="w-full">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start text-muted-foreground hover:text-foreground"
+            onClick={() => setLogoutConfirmOpen(true)}
+          >
+            <LogOut className="size-4" />
+            Sign out
+          </Button>
+        </Tooltip>
       </div>
     </div>
   );
@@ -214,38 +259,47 @@ export function AppShell({ user, children }: AppShellProps) {
             >
               <Menu className="size-4" />
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCommandOpen(true)}
-              className="h-8 gap-2 text-muted-foreground"
-            >
-              <Search className="size-3.5" />
-              <span className="hidden sm:inline">Search commands...</span>
-              <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] sm:inline">
-                Ctrl+K
-              </kbd>
-            </Button>
+            <Tooltip content="Quick jump to pages and actions (Ctrl+K)" side="bottom">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setCommandOpen(true)}
+                className="h-8 gap-2 text-muted-foreground"
+              >
+                <Search className="size-3.5" />
+                <span className="hidden sm:inline">Search commands...</span>
+                <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] sm:inline">
+                  Ctrl+K
+                </kbd>
+              </Button>
+            </Tooltip>
           </div>
 
           <div className="flex items-center gap-2">
             {waking ? (
-              <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" />
-                Waking the server...
-              </span>
+              <Tooltip
+                content="Free-tier backend is waking up; first request may take up to 70s."
+                side="bottom"
+              >
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" />
+                  Waking the server...
+                </span>
+              </Tooltip>
             ) : null}
-            <Link
-              href="/notifications"
-              aria-label="Notifications"
-              className="relative inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Bell className="size-4" />
-              {unreadCount > 0 ? (
-                <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
-              ) : null}
-            </Link>
+            <Tooltip content="View notifications" side="bottom">
+              <Link
+                href="/notifications"
+                aria-label="Notifications"
+                className="relative inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Bell className="size-4" />
+                {unreadCount > 0 ? (
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-[#5BB8FF]" />
+                ) : null}
+              </Link>
+            </Tooltip>
             <ThemeSwitch />
           </div>
         </header>
@@ -254,6 +308,20 @@ export function AppShell({ user, children }: AppShellProps) {
       </div>
 
       <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Sign out?"
+        description="You will need to sign in again to access your agent timers and settings."
+        confirmLabel="Sign out"
+        loading={loggingOut}
+        onConfirm={handleConfirmSignOut}
+        onOpenChange={setLogoutConfirmOpen}
+      />
+
+      {!user.profileCompleted ? (
+        <CompleteProfileModal user={user} cloudinaryEnabled={cloudinaryEnabled} />
+      ) : null}
     </div>
   );
 }
