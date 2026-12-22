@@ -2,6 +2,7 @@
 
 ## [1.0.7] - 2026-12-23
 ### Changed
+- Color-coded `ResetRail` cooldown bars and mobile countdowns by remaining time: green (`< 1/3` remaining), yellow (`1/3`–`2/3`), and red (`>= 2/3` remaining).
 - Added **I hit my limit** action on Dashboard **Weekly** and **Monthly** timer rows that opens an in-place 12-hour `DateTimePicker` modal with Yes/No confirmation (`PUT /api/agents/[id]/limits/[limitId]`).
 - Added a **Blocked by Weekly/Monthly** badge on Ready 5-hour rows when a higher-tier cap on the same agent is still cooling.
 - Organized row action icon buttons (`Bell`, `Pencil`, `Trash2`) into a grouped pill and added informative `<Tooltip>` icons across the Dashboard header, Timers section, and Alerts panel.

@@ -7,12 +7,7 @@ import { ResetReadyPulse, SlidingIndicator } from "@/Components/Motion/MotionPri
 import { Badge } from "@/Components/Ui/Badge";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/Lib/Motion";
-import {
-  formatCountdown,
-  formatLimitTypeLabel,
-  formatLocalDateTime,
-  isSoon,
-} from "@/Lib/Limits/Format";
+import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
 import type { Agent, Limit, LimitType, Preferences } from "@/Types/Contract";
 
 export interface RailTarget {
@@ -34,11 +29,30 @@ const WINDOW_DURATION_MS: Record<"FIVE_HOUR" | "WEEKLY", number> = {
   WEEKLY: 7 * 24 * 60 * 60 * 1000,
 };
 
+function getUrgencyTone(remainingMs: number, spanMs: number) {
+  const ratio = Math.max(0, Math.min(1, remainingMs / spanMs));
+  if (ratio >= 2 / 3) {
+    return {
+      barClass: "bg-destructive/20 border-r-2 border-destructive text-foreground",
+      textClass: "text-destructive",
+    };
+  }
+  if (ratio >= 1 / 3) {
+    return {
+      barClass: "bg-soon/20 border-r-2 border-soon text-foreground",
+      textClass: "text-soon",
+    };
+  }
+  return {
+    barClass: "bg-ready/20 border-r-2 border-ready text-foreground",
+    textClass: "text-ready",
+  };
+}
+
 export function ResetRail({
   agents,
   nowMs,
   timezone,
-  soonMinutes,
   onSelectLimit,
   title = "Reset rail",
 }: ResetRailProps) {
@@ -161,9 +175,6 @@ export function ResetRail({
                           ? new Date(limit.nextResetAt).getTime()
                           : null;
                         const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-                        const soon =
-                          !isReady &&
-                          isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
 
                         if (isReady) {
                           return (
@@ -199,13 +210,9 @@ export function ResetRail({
                         }
 
                         const clampedEnd = Math.min(resetMs, windowEndMs);
-                        const widthPct = Math.max(
-                          8,
-                          Math.min(100, ((clampedEnd - nowMs) / spanMs) * 100)
-                        );
-                        const barClass = soon
-                          ? "bg-soon/20 border-r-2 border-soon text-foreground"
-                          : "bg-primary/15 border-r-2 border-primary text-foreground";
+                        const remainingMs = clampedEnd - nowMs;
+                        const widthPct = Math.max(8, Math.min(100, (remainingMs / spanMs) * 100));
+                        const { barClass } = getUrgencyTone(remainingMs, spanMs);
 
                         return (
                           <div
@@ -264,8 +271,9 @@ export function ResetRail({
               limits.map((limit) => {
                 const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
                 const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-                const soon =
-                  !isReady && isSoon(limit.nextResetAt, nowMs, soonMinutes[limit.type] ?? 30);
+                const { textClass } = !isReady
+                  ? getUrgencyTone(Math.min(resetMs, windowEndMs) - nowMs, spanMs)
+                  : { textClass: "text-ready" };
 
                 return (
                   <button
@@ -292,9 +300,7 @@ export function ResetRail({
                       <Badge variant="ready">Ready</Badge>
                     ) : (
                       <span
-                        className={`shrink-0 text-[13px] font-semibold tabular-nums ${
-                          soon ? "text-soon" : "text-foreground"
-                        }`}
+                        className={`shrink-0 text-[13px] font-semibold tabular-nums ${textClass}`}
                       >
                         {formatCountdown(limit.nextResetAt, nowMs)}
                       </span>
