@@ -601,7 +601,8 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
             ? `Update ${name} with these limit settings?`
             : `Add ${name} to your tracked agents?`
         }
-        confirmLabel={mode === "edit" ? "Save changes" : "Create agent"}
+        confirmLabel={mode === "edit" ? "Yes, save changes" : "Yes, create agent"}
+        cancelLabel="No"
         loading={submitting}
         onConfirm={handleConfirmSubmit}
         onOpenChange={setConfirmOpen}

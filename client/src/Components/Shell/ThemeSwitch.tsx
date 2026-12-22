@@ -25,14 +25,14 @@ export function ThemeSwitch() {
       type="button"
       aria-label="Toggle theme"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="relative inline-flex h-8 w-14 items-center justify-between rounded-full border border-border bg-secondary p-1 transition-[transform,colors] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative inline-grid h-8 w-[56px] grid-cols-2 items-center rounded-full border border-border bg-secondary p-[3px] transition-[transform,colors] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <motion.span
         aria-hidden="true"
         animate={{ x: isDark ? 24 : 0 }}
         initial={false}
         transition={reduced ? { duration: 0 } : MOTION_SPRING.snappy}
-        className="absolute left-1 size-6 rounded-full bg-background border border-border"
+        className="pointer-events-none absolute top-[3px] left-[3px] size-6 rounded-full border border-border bg-background"
       />
       <span
         className={cn(

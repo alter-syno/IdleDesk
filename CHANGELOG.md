@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.3] - 2026-12-23
+### Fixed
+- Centered the moon/sun icons inside `ThemeSwitch` on both mobile and desktop (`inline-grid grid-cols-2` with exact `3px` padding and `24px` thumb offset).
+- Removed the mismatched background fill on the `CommandMenu` search input so it blends with the dialog surface.
+- Added responsive per-container skeletons (`PageSkeletons.tsx`) across Dashboard, Embeds, Notifications, Settings, Agent Detail, and Agent Wizard routes and loading states.
+
+### Changed
+- Added an explicit one-time warning and **Download JSON** export button when creating a widget token in `EmbedsView`.
+- Added a spinner and progress toast (`toast.loading` -> `toast.success`/`toast.error`) on the timer notification bell toggle, plus a secondary background fill on timer Edit buttons.
+- Added Yes/No confirmation dialogs (`ConfirmDialog`) for profile, preferences, password, reset time, and alert updates.
+
 ## [1.0.2] - 2026-12-23
 ### Fixed
 - Persisted `MockWorkspace` and `MockWidgetToken` (hashed token + `prefix`) in Supabase Postgres (`0003_mock_workspace` migration with RLS), added per-user async locking + conditional persistence in `MockAgentApi`, and set `Cache-Control: no-store, max-age=0` on `/api/agents`, `/api/agents/[id]`, and `/api/widgets` so agents and widget tokens survive refreshes and restarts.

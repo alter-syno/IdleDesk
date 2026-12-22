@@ -244,7 +244,7 @@ export function CommandMenu({
                 }}
                 placeholder="Type a command or page..."
                 autoFocus
-                className="border-0 focus-visible:ring-0"
+                className="border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
               />
             </div>
             <div className="max-h-72 overflow-y-auto p-1.5">

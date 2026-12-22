@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
+import { AgentDetailSkeleton } from "@/Components/Ui/PageSkeletons";
 import { Switch } from "@/Components/Ui/Switch";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
@@ -37,6 +38,11 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   const [editLimit, setEditLimit] = useState<Limit | null>(null);
   const [editTimeValue, setEditTimeValue] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmSaveTimeOpen, setConfirmSaveTimeOpen] = useState(false);
+  const [pendingAlertToggle, setPendingAlertToggle] = useState<{
+    limit: Limit;
+    nextValue: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -129,6 +135,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
       const updated = (await res.json()) as Agent;
       setAgent(updated);
       toast.success("Reset time updated");
+      setConfirmSaveTimeOpen(false);
       setEditLimit(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update reset time");
@@ -139,6 +146,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
 
   async function handleToggleAlerts(limit: Limit, nextValue: boolean) {
     if (!agent) return;
+    setBusy(true);
     try {
       const res = await apiFetch(
         `/api/agents/${encodeURIComponent(agent.id)}/limits/${encodeURIComponent(limit.id)}`,
@@ -154,9 +162,12 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
       if (!res.ok) throw new Error("Could not update alerts");
       const updated = (await res.json()) as Agent;
       setAgent(updated);
+      setPendingAlertToggle(null);
       toast.success(nextValue ? "Alerts enabled" : "Alerts muted");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update alerts");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -180,7 +191,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }
 
   if (loading) {
-    return <div className="h-56 animate-pulse rounded-lg border border-border bg-muted/40" />;
+    return <AgentDetailSkeleton />;
   }
 
   if (error || !agent) {
@@ -272,7 +283,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => {
                       setEditLimit(limit);
                       setEditTimeValue(toLocalInput(limit.nextResetAt));
@@ -286,7 +297,9 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
                   <span>Alerts</span>
                   <Switch
                     checked={limit.alertsEnabled}
-                    onCheckedChange={(checked) => handleToggleAlerts(limit, checked)}
+                    onCheckedChange={(checked) =>
+                      setPendingAlertToggle({ limit, nextValue: checked })
+                    }
                     aria-label={`Toggle alerts for ${limit.scope}`}
                   />
                 </label>
@@ -343,13 +356,45 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
               >
                 Cancel
               </Button>
-              <Button type="button" disabled={busy} onClick={handleSaveTimeConfirm}>
+              <Button type="button" disabled={busy} onClick={() => setConfirmSaveTimeOpen(true)}>
                 {busy ? "Saving..." : "Save time"}
               </Button>
             </div>
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmSaveTimeOpen}
+        title="Update reset time?"
+        description={editLimit ? `Confirm updating the reset time for ${editLimit.scope}?` : ""}
+        confirmLabel="Yes, update"
+        cancelLabel="No"
+        loading={busy}
+        onConfirm={handleSaveTimeConfirm}
+        onOpenChange={setConfirmSaveTimeOpen}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingAlertToggle)}
+        title={pendingAlertToggle?.nextValue ? "Enable alerts?" : "Mute alerts?"}
+        description={
+          pendingAlertToggle
+            ? `Confirm ${pendingAlertToggle.nextValue ? "enabling" : "muting"} alerts for ${pendingAlertToggle.limit.scope}?`
+            : ""
+        }
+        confirmLabel="Yes, update"
+        cancelLabel="No"
+        loading={busy}
+        onConfirm={() => {
+          if (pendingAlertToggle) {
+            return handleToggleAlerts(pendingAlertToggle.limit, pendingAlertToggle.nextValue);
+          }
+        }}
+        onOpenChange={(open) => {
+          if (!open && !busy) setPendingAlertToggle(null);
+        }}
+      />
     </div>
   );
 }

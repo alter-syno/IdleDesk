@@ -5,6 +5,7 @@ import {
   Bell,
   BellOff,
   Check,
+  Loader2,
   Pencil,
   Play,
   Plus,
@@ -27,7 +28,7 @@ import {
 } from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
-import { Skeleton } from "@/Components/Ui/Skeleton";
+import { DashboardSkeleton } from "@/Components/Ui/PageSkeletons";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { MOTION_DURATION, MOTION_EASE } from "@/Lib/Motion";
@@ -67,6 +68,7 @@ export function DashboardView() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [startTarget, setStartTarget] = useState<FlattenedLimit | null>(null);
   const [starting, setStarting] = useState(false);
+  const [togglingLimitId, setTogglingLimitId] = useState<string | null>(null);
 
   async function loadData() {
     setError(null);
@@ -207,6 +209,12 @@ export function DashboardView() {
   }
 
   async function handleToggleAlerts(agent: Agent, limit: Limit) {
+    if (togglingLimitId === limit.id) return;
+    setTogglingLimitId(limit.id);
+    const nextEnabled = !limit.alertsEnabled;
+    const toastId = toast.loading(
+      `${nextEnabled ? "Enabling" : "Muting"} alerts for ${agent.name}...`
+    );
     try {
       const res = await apiFetch(
         `/api/agents/${encodeURIComponent(agent.id)}/limits/${encodeURIComponent(limit.id)}`,
@@ -215,16 +223,23 @@ export function DashboardView() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             nextResetAt: limit.nextResetAt,
-            alertsEnabled: !limit.alertsEnabled,
+            alertsEnabled: nextEnabled,
           }),
         }
       );
       if (!res.ok) throw new Error("Could not update alert setting");
       const updated = (await res.json()) as Agent;
       setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-      toast.success(!limit.alertsEnabled ? "Alerts enabled" : "Alerts muted");
+      toast.success(
+        nextEnabled ? `Alerts enabled for ${agent.name}` : `Alerts muted for ${agent.name}`,
+        { id: toastId }
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update alert");
+      toast.error(err instanceof Error ? err.message : "Failed to update alert", {
+        id: toastId,
+      });
+    } finally {
+      setTogglingLimitId(null);
     }
   }
 
@@ -283,27 +298,9 @@ export function DashboardView() {
     router.push(`/agents/${encodeURIComponent(target.agent.id)}`);
   }
 
-  const dashboardSkeleton = (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-4 w-72" />
-        </div>
-        <Skeleton className="h-9 w-28" />
-      </div>
-      <Skeleton className="h-44 w-full rounded-[20px]" />
-      <div className="space-y-2">
-        <Skeleton className="h-14 w-full rounded-[12px]" />
-        <Skeleton className="h-14 w-full rounded-[12px]" />
-        <Skeleton className="h-14 w-full rounded-[12px]" />
-      </div>
-    </div>
-  );
-
   if (loading) {
     return (
-      <SkeletonCrossfade loading={loading} skeleton={dashboardSkeleton}>
+      <SkeletonCrossfade loading={loading} skeleton={<DashboardSkeleton />}>
         <div />
       </SkeletonCrossfade>
     );
@@ -491,10 +488,13 @@ export function DashboardView() {
                         type="button"
                         size="icon-xs"
                         variant="ghost"
+                        disabled={togglingLimitId === limit.id}
                         aria-label={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}
                         onClick={() => handleToggleAlerts(agent, limit)}
                       >
-                        {limit.alertsEnabled ? (
+                        {togglingLimitId === limit.id ? (
+                          <Loader2 className="size-3.5 animate-spin text-primary" />
+                        ) : limit.alertsEnabled ? (
                           <Bell className="size-3.5 text-primary" />
                         ) : (
                           <BellOff className="size-3.5 text-muted-foreground" />
@@ -506,7 +506,7 @@ export function DashboardView() {
                       <Link
                         href={`/agents/${agent.id}`}
                         aria-label={`Edit ${agent.name}`}
-                        className="inline-flex size-7 items-center justify-center rounded-[8px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        className="inline-flex size-7 items-center justify-center rounded-[8px] border border-border bg-secondary text-secondary-foreground transition-colors hover:bg-secondary/80"
                       >
                         <Pencil className="size-3.5" />
                       </Link>

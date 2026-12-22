@@ -11,7 +11,7 @@ import {
 } from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
-import { Skeleton } from "@/Components/Ui/Skeleton";
+import { NotificationsSkeleton } from "@/Components/Ui/PageSkeletons";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatLimitTypeLabel } from "@/Lib/Limits/Format";
 import type { Notification, NotificationsPage } from "@/Types/Contract";
@@ -80,10 +80,7 @@ export function NotificationsView() {
 
   if (loading) {
     return (
-      <SkeletonCrossfade
-        loading={loading}
-        skeleton={<Skeleton className="h-48 w-full rounded-lg" />}
-      >
+      <SkeletonCrossfade loading={loading} skeleton={<NotificationsSkeleton />}>
         <div />
       </SkeletonCrossfade>
     );

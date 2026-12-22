@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, Copy, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Copy, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
@@ -8,7 +8,7 @@ import { ReauthDialog } from "@/Components/Dialogs/ReauthDialog";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
-import { Skeleton } from "@/Components/Ui/Skeleton";
+import { EmbedsSkeleton } from "@/Components/Ui/PageSkeletons";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import type { Agent, Widget } from "@/Types/Contract";
 
@@ -210,6 +210,35 @@ Script.complete();`;
     toast.success(msg);
   }
 
+  function downloadTokenJson(tokenValue: string) {
+    const slug = (label.trim() || "idledesk")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const payload = {
+      label: label.trim() || "Widget token",
+      prefix: tokenValue.slice(0, 8),
+      token: tokenValue,
+      embedUrl,
+      apiUrl: jsonUrl,
+      createdAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slug || "idledesk"}-widget-token.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Downloaded token JSON");
+  }
+
+  if (loading) {
+    return <EmbedsSkeleton />;
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
@@ -241,14 +270,16 @@ Script.complete();`;
       </form>
 
       {createdToken ? (
-        <div className="rounded-[20px] border border-primary bg-accent p-4 space-y-2">
-          <p className="text-sm font-medium">Copy your new widget token now</p>
-          <p className="text-xs text-muted-foreground">
-            For security, this token is only shown once. It has been loaded into the live preview
-            below.
-          </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 overflow-x-auto rounded border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
+        <div className="rounded-[20px] border border-primary bg-accent p-4 space-y-2.5">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">Save your widget token before closing</p>
+            <p className="text-xs text-muted-foreground">
+              This token is shown only once and will not be revealed again. Copy it or download the
+              JSON backup now—it has also been loaded into the live preview below.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="min-w-0 flex-1 overflow-x-auto rounded border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
               {createdToken}
             </code>
             <Button
@@ -260,6 +291,15 @@ Script.complete();`;
               <Copy className="size-3.5" />
               Copy
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => downloadTokenJson(createdToken)}
+            >
+              <Download className="size-3.5" />
+              Download JSON
+            </Button>
           </div>
         </div>
       ) : null}
@@ -268,12 +308,7 @@ Script.complete();`;
         <div className="border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">Active tokens</h2>
         </div>
-        {loading ? (
-          <div className="p-4 space-y-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : loadError ? (
+        {loadError ? (
           <div className="flex items-center gap-2 p-4 text-sm text-destructive">
             <AlertCircle className="size-4 shrink-0" />
             <span>{loadError}</span>

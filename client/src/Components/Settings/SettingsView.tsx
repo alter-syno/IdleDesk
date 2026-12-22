@@ -12,7 +12,7 @@ import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimi
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
-import { Skeleton } from "@/Components/Ui/Skeleton";
+import { SettingsSkeleton } from "@/Components/Ui/PageSkeletons";
 import { Switch } from "@/Components/Ui/Switch";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import type { Preferences } from "@/Types/Contract";
@@ -54,6 +54,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
 
   const [deleteReauthOpen, setDeleteReauthOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [pendingUpdate, setPendingUpdate] = useState<"profile" | "prefs" | "password" | null>(null);
   const [reauthPassword, setReauthPassword] = useState<string | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
 
@@ -83,8 +84,12 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
     };
   }, []);
 
-  async function handleSaveProfile(event: React.FormEvent) {
+  function handleSaveProfile(event: React.FormEvent) {
     event.preventDefault();
+    setPendingUpdate("profile");
+  }
+
+  async function executeSaveProfile() {
     setSavingProfile(true);
     setProfileStatus("loading");
     try {
@@ -105,6 +110,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
       }
       await update();
       setProfileStatus("success");
+      setPendingUpdate(null);
       toast.success("Profile updated");
       setTimeout(() => setProfileStatus("idle"), 1600);
     } catch (err) {
@@ -116,8 +122,12 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
     }
   }
 
-  async function handleSavePrefs(event: React.FormEvent) {
+  function handleSavePrefs(event: React.FormEvent) {
     event.preventDefault();
+    setPendingUpdate("prefs");
+  }
+
+  async function executeSavePrefs() {
     setSavingPrefs(true);
     setPrefsStatus("loading");
     try {
@@ -128,6 +138,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
       });
       if (!res.ok) throw new Error("Failed to update preferences");
       setPrefsStatus("success");
+      setPendingUpdate(null);
       toast.success("Alert preferences saved");
       setTimeout(() => setPrefsStatus("idle"), 1600);
     } catch (err) {
@@ -139,8 +150,12 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
     }
   }
 
-  async function handleChangePassword(event: React.FormEvent) {
+  function handleChangePassword(event: React.FormEvent) {
     event.preventDefault();
+    setPendingUpdate("password");
+  }
+
+  async function executeChangePassword() {
     setSavingPassword(true);
     setPasswordStatus("loading");
     try {
@@ -156,6 +171,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         throw new Error(err?.error?.message ?? "Could not change password");
       }
       setPasswordStatus("success");
+      setPendingUpdate(null);
       toast.success("Password updated. Please sign in again.");
       await signOut({ callbackUrl: "/sign-in" });
     } catch (err) {
@@ -191,13 +207,7 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto max-w-2xl space-y-6">
-        <Skeleton className="h-8 w-36" />
-        <Skeleton className="h-72 w-full rounded-[20px]" />
-        <Skeleton className="h-64 w-full rounded-[20px]" />
-      </div>
-    );
+    return <SettingsSkeleton />;
   }
 
   return (
@@ -432,6 +442,37 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         loading={deleting}
         onConfirm={handleDeleteAccount}
         onOpenChange={setDeleteConfirmOpen}
+      />
+
+      <ConfirmDialog
+        open={pendingUpdate !== null}
+        title={
+          pendingUpdate === "profile"
+            ? "Save profile changes?"
+            : pendingUpdate === "prefs"
+              ? "Save alert preferences?"
+              : "Update password?"
+        }
+        description={
+          pendingUpdate === "profile"
+            ? "Confirm updating your name, username, and avatar."
+            : pendingUpdate === "prefs"
+              ? "Confirm updating your timezone and notification preferences."
+              : "Confirm changing your password. You will be signed out to sign back in."
+        }
+        confirmLabel="Yes, update"
+        cancelLabel="No"
+        loading={savingProfile || savingPrefs || savingPassword}
+        onConfirm={() => {
+          if (pendingUpdate === "profile") return executeSaveProfile();
+          if (pendingUpdate === "prefs") return executeSavePrefs();
+          if (pendingUpdate === "password") return executeChangePassword();
+        }}
+        onOpenChange={(open) => {
+          if (!open && !savingProfile && !savingPrefs && !savingPassword) {
+            setPendingUpdate(null);
+          }
+        }}
       />
     </div>
   );
