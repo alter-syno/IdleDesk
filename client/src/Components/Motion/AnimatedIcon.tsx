@@ -33,6 +33,7 @@ export type AnimatedIconKind =
   | "info"
   | "loader"
   | "lock"
+  | "logout"
   | "menu"
   | "moon"
   | "panel-close"
@@ -281,6 +282,21 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
             animate={played ? { y: [0, -2, 0] } : { y: 0 }}
             transition={{ duration: 0.28, ease: MOTION_EASE.out }}
           />
+        </motion.svg>
+      );
+
+    case "logout":
+      return (
+        <motion.svg {...svgBase}>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <motion.g
+            key={triggerCount}
+            animate={played ? { x: [0, 3, 0] } : { x: 0 }}
+            transition={{ duration: 0.24, ease: MOTION_EASE.out }}
+          >
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" x2="9" y1="12" y2="12" />
+          </motion.g>
         </motion.svg>
       );
 
@@ -619,6 +635,14 @@ function renderReducedPaths(kind: AnimatedIconKind, active: boolean, open: boole
         <>
           <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </>
+      );
+    case "logout":
+      return (
+        <>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" x2="9" y1="12" y2="12" />
         </>
       );
     case "refresh":

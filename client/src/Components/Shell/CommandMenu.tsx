@@ -1,22 +1,11 @@
 "use client";
 
-import {
-  Bell,
-  Code2,
-  Copy,
-  Flame,
-  LayoutDashboard,
-  Moon,
-  Plus,
-  Search,
-  Settings,
-  Sun,
-} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { AnimatedIcon, type AnimatedIconKind } from "@/Components/Motion/AnimatedIcon";
 import { Input } from "@/Components/Ui/Input";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import type { Agent, Widget } from "@/Types/Contract";
@@ -26,7 +15,7 @@ interface CommandItem {
   label: string;
   hint?: string;
   keywords: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: AnimatedIconKind;
   action: () => void | Promise<void>;
 }
 
@@ -76,14 +65,14 @@ export function CommandMenu({
         label: "Add timer / agent",
         hint: "N",
         keywords: "new create claude cursor codex antigravity timer",
-        icon: Plus,
+        icon: "plus",
         action: () => router.push("/agents/new"),
       },
       {
         id: "mark-limit-hit",
         label: "Mark limit hit (start ready 5-hour window)",
         keywords: "start cooldown hit limit five hour",
-        icon: Flame,
+        icon: "flame",
         action: async () => {
           try {
             const res = await apiFetch("/api/agents");
@@ -121,7 +110,7 @@ export function CommandMenu({
         id: "copy-embed-code",
         label: "Copy embed code",
         keywords: "iframe widget html notion token",
-        icon: Copy,
+        icon: "copy",
         action: async () => {
           try {
             const res = await apiFetch("/api/widgets");
@@ -145,35 +134,35 @@ export function CommandMenu({
         id: "dashboard",
         label: "Go to Dashboard",
         keywords: "home limits agents countdown reset rail",
-        icon: LayoutDashboard,
+        icon: "dashboard",
         action: () => router.push("/dashboard"),
       },
       {
         id: "notifications",
         label: "Notifications",
         keywords: "alerts unread messages",
-        icon: Bell,
+        icon: "bell",
         action: () => router.push("/notifications"),
       },
       {
         id: "embeds",
         label: "Embeds & Widgets",
         keywords: "iframe scriptable android pwa token",
-        icon: Code2,
+        icon: "code",
         action: () => router.push("/embeds"),
       },
       {
         id: "settings",
         label: "Open settings",
         keywords: "profile password timezone email delete",
-        icon: Settings,
+        icon: "settings",
         action: () => router.push("/settings"),
       },
       {
         id: "theme",
         label: resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode",
         keywords: "theme appearance color",
-        icon: resolvedTheme === "dark" ? Sun : Moon,
+        icon: resolvedTheme === "dark" ? "sun" : "moon",
         action: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
       },
     ],
@@ -219,7 +208,11 @@ export function CommandMenu({
             className="relative z-10 w-full max-w-lg overflow-hidden rounded-[20px] border border-border bg-card shadow-lg"
           >
             <div className="flex items-center border-b border-border px-3">
-              <Search className="size-4 shrink-0 text-muted-foreground" />
+              <AnimatedIcon
+                kind="search"
+                active={open}
+                className="size-4 shrink-0 text-muted-foreground"
+              />
               <Input
                 value={query}
                 onChange={(e) => {
@@ -254,7 +247,6 @@ export function CommandMenu({
                 </p>
               ) : (
                 filtered.map((item, idx) => {
-                  const Icon = item.icon;
                   const active = idx === activeIndex;
                   return (
                     <button
@@ -269,7 +261,11 @@ export function CommandMenu({
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
-                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        <AnimatedIcon
+                          kind={item.icon}
+                          active={active}
+                          className="size-4 shrink-0 text-muted-foreground"
+                        />
                         <span>{item.label}</span>
                       </span>
                       {item.hint ? (

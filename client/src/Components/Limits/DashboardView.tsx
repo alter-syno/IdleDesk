@@ -1,32 +1,22 @@
 "use client";
 
-import {
-  AlertCircle,
-  BellOff,
-  Check,
-  Flame,
-  Info,
-  Loader2,
-  Pencil,
-  Play,
-  Plus,
-  RefreshCw,
-} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
-import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { DashboardCharts } from "@/Components/Limits/DashboardCharts";
 import { ResetRail, type RailTarget } from "@/Components/Limits/ResetRail";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import {
   AnimatedList,
   AnimatedListItem,
   PageReveal,
   ResetReadyPulse,
 } from "@/Components/Motion/MotionPrimitives";
+import { ResetDial } from "@/Components/Shell/ResetDial";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
 import { DateTimePicker } from "@/Components/Ui/DateTimePicker";
@@ -41,7 +31,15 @@ import {
   isSoon,
   isTodayInTimezone,
 } from "@/Lib/Limits/Format";
-import type { Agent, Limit, Notification, NotificationsPage, Preferences } from "@/Types/Contract";
+import { cn } from "@/Lib/Utils";
+import type {
+  Agent,
+  HistoryAnalytics,
+  Limit,
+  Notification,
+  NotificationsPage,
+  Preferences,
+} from "@/Types/Contract";
 
 interface FlattenedLimit {
   agent: Agent;
@@ -96,14 +94,27 @@ export function DashboardView() {
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
   const [deletingAgent, setDeletingAgent] = useState(false);
   const [togglingLimitId, setTogglingLimitId] = useState<string | null>(null);
+  const [historyDays, setHistoryDays] = useState<7 | 30>(30);
+  const [analytics, setAnalytics] = useState<HistoryAnalytics | null>(null);
+  const [highlightedLimitId, setHighlightedLimitId] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async (days: 7 | 30) => {
+    try {
+      const res = await apiFetch(`/api/history?days=${days}`);
+      if (res.ok) {
+        setAnalytics((await res.json()) as HistoryAnalytics);
+      }
+    } catch {}
+  }, []);
 
   async function loadData() {
     setError(null);
     try {
-      const [agentsRes, prefsRes, notifsRes] = await Promise.all([
+      const [agentsRes, prefsRes, notifsRes, historyRes] = await Promise.all([
         apiFetch("/api/agents"),
         apiFetch("/api/preferences"),
         apiFetch("/api/notifications"),
+        apiFetch(`/api/history?days=${historyDays}`),
       ]);
       if (!agentsRes.ok) {
         throw new Error("Could not load agents");
@@ -116,6 +127,10 @@ export function DashboardView() {
         const page = (await notifsRes.json()) as NotificationsPage;
         setNotifications(page.items.slice(0, 4));
       }
+      if (historyRes.ok) {
+        setAnalytics((await historyRes.json()) as HistoryAnalytics);
+      }
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-updated"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
     } finally {
@@ -127,10 +142,11 @@ export function DashboardView() {
     let active = true;
     async function init() {
       try {
-        const [agentsRes, prefsRes, notifsRes] = await Promise.all([
+        const [agentsRes, prefsRes, notifsRes, historyRes] = await Promise.all([
           apiFetch("/api/agents"),
           apiFetch("/api/preferences"),
           apiFetch("/api/notifications"),
+          apiFetch(`/api/history?days=${historyDays}`),
         ]);
         if (!agentsRes.ok) {
           throw new Error("Could not load agents");
@@ -146,6 +162,11 @@ export function DashboardView() {
           const page = (await notifsRes.json()) as NotificationsPage;
           if (active) setNotifications(page.items.slice(0, 4));
         }
+        if (historyRes.ok) {
+          const historyData = (await historyRes.json()) as HistoryAnalytics;
+          if (active) setAnalytics(historyData);
+        }
+        window.dispatchEvent(new CustomEvent("idledesk:notifications-updated"));
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : "Failed to load dashboard");
@@ -158,7 +179,7 @@ export function DashboardView() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [historyDays]);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
@@ -228,6 +249,8 @@ export function DashboardView() {
       setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       toast.success(`Started ${startTarget.agent.name} ${startTarget.limit.scope} window`);
       setStartTarget(null);
+      void loadHistory(historyDays);
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-updated"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to start window");
     } finally {
@@ -281,6 +304,8 @@ export function DashboardView() {
       setAgents((prev) => prev.filter((item) => item.id !== deleteTarget.id));
       toast.success(`Deleted ${deleteTarget.name}`);
       setDeleteTarget(null);
+      void loadHistory(historyDays);
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-updated"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete agent");
     } finally {
@@ -413,30 +438,18 @@ export function DashboardView() {
   const nextReadyFixed =
     readyItems.find((item) => item.limit.type === "WEEKLY" || item.limit.type === "MONTHLY") ??
     null;
-  const allFixedAreMonthly =
-    fixedTimers.length > 0 && fixedTimers.every((item) => item.limit.type === "MONTHLY");
-
-  const headerLimitAction =
+  const nextUp = coolingItems[0] ?? null;
+  const readyAction =
     railMode === "FIVE_HOUR"
       ? nextReadyFiveHour
         ? {
-            disabled: false,
             label: "I hit my limit",
             tip: `Start ${nextReadyFiveHour.agent.name} (${nextReadyFiveHour.limit.scope}) 5-hour cooldown`,
             onClick: () => setStartTarget(nextReadyFiveHour),
           }
-        : {
-            disabled: true,
-            label: fiveHourTimers.length > 0 ? "5-hour timer running" : "No 5-hour limit",
-            tip:
-              fiveHourTimers.length > 0
-                ? "All 5-hour windows are currently cooling down"
-                : "No 5-hour windows tracked yet",
-            onClick: () => {},
-          }
+        : null
       : nextReadyFixed
         ? {
-            disabled: false,
             label: "I hit my limit",
             tip: `Set ${nextReadyFixed.agent.name} (${nextReadyFixed.limit.scope}) ${formatLimitTypeLabel(
               nextReadyFixed.limit.type
@@ -446,58 +459,142 @@ export function DashboardView() {
               setFixedResetValue(defaultFixedResetInput(nextReadyFixed.limit));
             },
           }
-        : {
-            disabled: true,
-            label:
-              fixedTimers.length > 0
-                ? allFixedAreMonthly
-                  ? "Monthly timer running"
-                  : "Weekly timer running"
-                : "No weekly/monthly limit",
-            tip:
-              fixedTimers.length > 0
-                ? `All ${
-                    allFixedAreMonthly ? "monthly" : "weekly & monthly"
-                  } limits already have active countdowns`
-                : "No weekly or monthly limits tracked yet",
-            onClick: () => {},
-          };
+        : null;
+
+  const lockout7dMins = analytics?.totalLockoutMinutes7d ?? 0;
+  const lockout7dLabel =
+    lockout7dMins >= 60
+      ? `${Math.floor(lockout7dMins / 60)}h ${lockout7dMins % 60}m`
+      : `${lockout7dMins}m`;
 
   return (
     <PageReveal loading={loading} skeleton={<DashboardSkeleton />} className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
-            <Tooltip content="Track 5-hour rolling windows and fixed weekly/monthly reset schedules in one view.">
-              <AnimatedIcon kind="info" className="size-4 text-muted-foreground" />
+      <section className="flex flex-col items-center justify-between gap-6 rounded-[20px] border border-border bg-card p-5 sm:p-6 lg:flex-row">
+        <div className="w-full space-y-4 lg:max-w-xl">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
+              <Tooltip content="Track 5-hour rolling windows and fixed weekly/monthly reset schedules in one view.">
+                <AnimatedIcon kind="info" className="size-4 text-muted-foreground" />
+              </Tooltip>
+            </div>
+            <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
+          </div>
+
+          {nextUp ? (
+            <div className="rounded-[14px] border border-border bg-secondary/40 px-4 py-3">
+              <p className="text-[12px] font-medium text-muted-foreground">
+                Frees up next · {nextUp.agent.name} ({nextUp.limit.scope})
+              </p>
+              <p className="mt-0.5 font-mono text-[28px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[32px]">
+                {formatCountdown(nextUp.limit.nextResetAt, nowMs)}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-[14px] border border-border bg-secondary/40 px-4 py-3">
+              <p className="text-[12px] font-medium text-ready">All tracked limits ready</p>
+              <p className="mt-0.5 text-[14px] text-muted-foreground">
+                No agents are currently cooling down.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {readyAction ? (
+              <Tooltip content={readyAction.tip}>
+                <Button type="button" size="sm" variant="outline" onClick={readyAction.onClick}>
+                  <AnimatedIcon kind="flame" className="size-4 text-soon" />
+                  {readyAction.label}
+                </Button>
+              </Tooltip>
+            ) : null}
+            <Tooltip content="Press N anywhere to add a new timer">
+              <Link href="/agents/new">
+                <Button size="sm">
+                  <AnimatedIcon kind="plus" className="size-4" />
+                  Add timer
+                </Button>
+              </Link>
             </Tooltip>
           </div>
-          <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Tooltip content={headerLimitAction.tip}>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={headerLimitAction.disabled}
-              onClick={headerLimitAction.onClick}
-            >
-              <AnimatedIcon kind="flame" className="size-4 text-soon" />
-              {headerLimitAction.label}
-            </Button>
-          </Tooltip>
-          <Tooltip content="Press N anywhere to add a new timer">
-            <Link href="/agents/new">
-              <Button size="sm">
-                <Plus className="size-4" />
-                Add timer
-              </Button>
-            </Link>
-          </Tooltip>
+
+        <ResetDial
+          mode="dashboard"
+          agents={agents}
+          nowMs={nowMs}
+          timezone={prefs.timezone}
+          onHighlightLimit={setHighlightedLimitId}
+        />
+      </section>
+
+      <section
+        aria-label="Key timer statistics"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div className="rounded-[16px] border border-border bg-card p-4">
+          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+            <span>Available now</span>
+            <Tooltip content="Count of tracked model limits currently in READY state.">
+              <AnimatedIcon kind="info" className="size-3.5" />
+            </Tooltip>
+          </div>
+          <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-ready">
+            {readyItems.length}
+          </p>
         </div>
-      </div>
+
+        <div className="rounded-[16px] border border-border bg-card p-4">
+          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+            <span>Cooling down</span>
+            <Tooltip content="Count of active limits currently counting down to reset.">
+              <AnimatedIcon kind="info" className="size-3.5" />
+            </Tooltip>
+          </div>
+          <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-primary">
+            {coolingItems.length}
+          </p>
+        </div>
+
+        <div className="rounded-[16px] border border-border bg-card p-4">
+          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+            <span>Limits hit (7d)</span>
+            <Tooltip content="Recorded limit hits and window starts in the last 7 days vs the previous 7 days.">
+              <AnimatedIcon kind="info" className="size-3.5" />
+            </Tooltip>
+          </div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <p className="font-mono text-[28px] font-semibold tabular-nums text-foreground">
+              {analytics?.limitsHit7d ?? 0}
+            </p>
+            {analytics && analytics.limitsHitDelta !== 0 ? (
+              <span
+                className={cn(
+                  "text-[12px] font-medium tabular-nums",
+                  analytics.limitsHitDelta > 0 ? "text-soon" : "text-ready"
+                )}
+              >
+                {analytics.limitsHitDelta > 0
+                  ? `+${analytics.limitsHitDelta}`
+                  : analytics.limitsHitDelta}{" "}
+                vs prev 7d
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="rounded-[16px] border border-border bg-card p-4">
+          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+            <span>Locked out (7d)</span>
+            <Tooltip content="Total time spent locked out over the last 7 days, merging overlapping cooldowns.">
+              <AnimatedIcon kind="info" className="size-3.5" />
+            </Tooltip>
+          </div>
+          <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-foreground">
+            {lockout7dLabel}
+          </p>
+        </div>
+      </section>
 
       <ResetRail
         agents={agents}
@@ -517,7 +614,7 @@ export function DashboardView() {
                 Timers ({allTimers.length})
               </h2>
               <Tooltip content="5-hour windows start on demand. Weekly & Monthly quotas follow fixed reset dates—click I hit my limit on a Weekly/Monthly row to set or update its reset time.">
-                <Info className="size-3.5 text-muted-foreground" />
+                <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
               </Tooltip>
             </div>
             <span className="text-[13px] text-muted-foreground">Timezone: {prefs.timezone}</span>
@@ -545,7 +642,11 @@ export function DashboardView() {
                 <AnimatedListItem
                   key={limit.id}
                   layoutId={`timer-${limit.id}`}
-                  className="group/timer flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color,transform] duration-150 hover:bg-secondary/40 active:scale-[0.995] md:hover:[transform:perspective(800px)_rotateX(1deg)]"
+                  className={cn(
+                    "group/timer flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color,transform] duration-150 hover:bg-secondary/40 active:scale-[0.995] md:hover:[transform:perspective(800px)_rotateX(1deg)]",
+                    highlightedLimitId === limit.id &&
+                      "bg-primary/10 ring-1 ring-inset ring-primary/40"
+                  )}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <ResetReadyPulse ready={isReady}>
@@ -626,7 +727,7 @@ export function DashboardView() {
                               variant="outline"
                               onClick={() => setStartTarget({ agent, limit })}
                             >
-                              <Play className="size-3" />
+                              <AnimatedIcon kind="play" className="size-3" />
                               Start
                             </Button>
                           </Tooltip>
@@ -645,11 +746,14 @@ export function DashboardView() {
                           onClick={() => handleToggleAlerts(agent, limit)}
                         >
                           {togglingLimitId === limit.id ? (
-                            <Loader2 className="size-3.5 animate-spin text-primary" />
+                            <AnimatedIcon kind="loader" active className="size-3.5 text-primary" />
                           ) : limit.alertsEnabled ? (
                             <AnimatedIcon kind="bell" className="size-3.5 text-primary" />
                           ) : (
-                            <BellOff className="size-3.5 text-muted-foreground" />
+                            <AnimatedIcon
+                              kind="bell-off"
+                              className="size-3.5 text-muted-foreground"
+                            />
                           )}
                         </Button>
                       </Tooltip>
@@ -660,7 +764,7 @@ export function DashboardView() {
                           aria-label={`Edit ${agent.name}`}
                           className="inline-flex size-7 items-center justify-center rounded-[8px] text-secondary-foreground transition-colors hover:bg-secondary"
                         >
-                          <Pencil className="size-3.5" />
+                          <AnimatedIcon kind="edit" className="size-3.5" />
                         </Link>
                       </Tooltip>
 
@@ -689,7 +793,7 @@ export function DashboardView() {
             <div className="flex items-center gap-1.5">
               <h2 className="text-[16px] font-semibold">Alerts</h2>
               <Tooltip content="In-app Today, Soon, and Reset reminders based on your Settings lead times.">
-                <Info className="size-3.5 text-muted-foreground" />
+                <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
               </Tooltip>
             </div>
             <Link href="/notifications" className="text-[13px] text-primary hover:underline">
@@ -719,7 +823,7 @@ export function DashboardView() {
                         aria-label="Mark notification read"
                         onClick={() => handleMarkNotifRead(n.id)}
                       >
-                        <Check className="size-3.5" />
+                        <AnimatedIcon kind="check" className="size-3.5" />
                       </Button>
                     </Tooltip>
                   ) : null}
@@ -729,6 +833,16 @@ export function DashboardView() {
           </div>
         </aside>
       </div>
+
+      <DashboardCharts
+        analytics={analytics}
+        agents={agents}
+        notifications={notifications}
+        nowMs={nowMs}
+        timezone={prefs.timezone}
+        days={historyDays}
+        onDaysChange={(next) => setHistoryDays(next)}
+      />
 
       <ConfirmDialog
         open={Boolean(startTarget)}

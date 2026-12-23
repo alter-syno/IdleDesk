@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAgentApi } from "@/Lib/Api/Client";
 import { getSessionUser } from "@/Lib/Auth/Session";
+import { recordTimerEvent } from "@/Lib/History/Events";
 import {
   errorJson,
   handleApiError,
@@ -57,6 +58,29 @@ export async function POST(request: Request) {
       ...parsed.data,
       logoUrl: parsed.data.logoUrl ?? null,
     });
+    for (const lim of agent.limits) {
+      if (lim.status === "COOLING" && lim.nextResetAt) {
+        const resetDate = new Date(lim.nextResetAt);
+        const now = new Date();
+        const durationMins = Math.max(
+          0,
+          Math.round((resetDate.getTime() - now.getTime()) / 60_000)
+        );
+        await recordTimerEvent({
+          userId: user.id,
+          agentId: agent.id,
+          agentName: agent.name,
+          presetKey: agent.presetKey,
+          limitId: lim.id,
+          modelGroup: lim.scope,
+          windowType: lim.type,
+          eventType: "LIMIT_HIT",
+          occurredAt: now,
+          nextResetAt: resetDate,
+          durationMins,
+        });
+      }
+    }
     return NextResponse.json(agent, { status: 201 });
   } catch (error) {
     return handleApiError(error);

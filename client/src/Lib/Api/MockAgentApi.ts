@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/Lib/Database/Prisma";
+import { recordTimerEvent } from "@/Lib/History/Events";
 import {
   ANTIGRAVITY_PLANS,
   ANTIGRAVITY_PRESET_KEY,
@@ -326,14 +327,121 @@ async function withUserLock<T>(userId: string, task: () => Promise<T>): Promise<
   }
 }
 
-function refreshLimits(store: UserMockStore): boolean {
+function isSameLocalDay(a: Date, b: Date, timezone: string): boolean {
+  try {
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return fmt.format(a) === fmt.format(b);
+  } catch {
+    return a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
+  }
+}
+
+function formatShortReset(iso: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function labelForLimit(type: Limit["type"]): string {
+  if (type === "FIVE_HOUR") return "5-hour";
+  if (type === "WEEKLY") return "weekly";
+  return "monthly";
+}
+
+function pushUniqueNotification(
+  userId: string,
+  store: UserMockStore,
+  agent: Agent,
+  limit: Limit,
+  kind: Notification["kind"],
+  targetMs: number,
+  message: string,
+  nowMs: number
+): boolean {
+  const id = `notif_${agent.id}_${limit.id}_${kind}_${targetMs}`;
+  if (store.notifications.some((n) => n.id === id)) {
+    return false;
+  }
+  store.notifications.unshift({
+    id,
+    agentId: agent.id,
+    limitId: limit.id,
+    type: limit.type,
+    kind,
+    message,
+    createdAt: new Date(nowMs).toISOString(),
+    readAt: null,
+  });
+  if (store.notifications.length > 100) {
+    store.notifications.length = 100;
+  }
+  void recordTimerEvent({
+    userId,
+    agentId: agent.id,
+    agentName: agent.name,
+    presetKey: agent.presetKey,
+    limitId: limit.id,
+    modelGroup: limit.scope,
+    windowType: limit.type,
+    eventType: "ALERT_SENT",
+    occurredAt: new Date(nowMs),
+    nextResetAt: limit.nextResetAt ? new Date(limit.nextResetAt) : null,
+    dedupKey: `alert:${userId}:${id}`,
+  });
+  return true;
+}
+
+function refreshLimits(userId: string, store: UserMockStore): boolean {
   const now = Date.now();
+  const tz = store.preferences.timezone || "UTC";
   let changed = false;
   for (const agent of store.agents) {
     for (const limit of agent.limits) {
       if (limit.nextResetAt) {
         const target = new Date(limit.nextResetAt).getTime();
         if (target <= now) {
+          if (limit.alertsEnabled && store.preferences.inAppEnabled) {
+            if (
+              pushUniqueNotification(
+                userId,
+                store,
+                agent,
+                limit,
+                "RESET",
+                target,
+                `${agent.name} ${labelForLimit(limit.type)} limit reset`,
+                now
+              )
+            ) {
+              changed = true;
+            }
+          }
+          void recordTimerEvent({
+            userId,
+            agentId: agent.id,
+            agentName: agent.name,
+            presetKey: agent.presetKey,
+            limitId: limit.id,
+            modelGroup: limit.scope,
+            windowType: limit.type,
+            eventType: "RESET",
+            occurredAt: new Date(target),
+            nextResetAt: null,
+            dedupKey: `reset:${userId}:${agent.id}:${limit.id}:${target}`,
+          });
           if (limit.type === "FIVE_HOUR") {
             limit.status = "READY";
             limit.nextResetAt = null;
@@ -349,6 +457,52 @@ function refreshLimits(store: UserMockStore): boolean {
             limit.nextResetAt = next.toISOString();
             limit.status = "COOLING";
             changed = true;
+          }
+          continue;
+        }
+
+        if (limit.alertsEnabled && store.preferences.inAppEnabled) {
+          const soonMins = store.preferences.soonMinutes[limit.type] ?? 30;
+          if (soonMins > 0 && now >= target - soonMins * 60_000) {
+            if (
+              pushUniqueNotification(
+                userId,
+                store,
+                agent,
+                limit,
+                "SOON",
+                target,
+                `${agent.name} ${labelForLimit(limit.type)} limit resets soon (${formatShortReset(
+                  limit.nextResetAt,
+                  tz
+                )})`,
+                now
+              )
+            ) {
+              changed = true;
+            }
+          }
+          if (
+            (limit.type === "WEEKLY" || limit.type === "MONTHLY") &&
+            isSameLocalDay(new Date(now), new Date(target), tz)
+          ) {
+            if (
+              pushUniqueNotification(
+                userId,
+                store,
+                agent,
+                limit,
+                "TODAY",
+                target,
+                `${agent.name} ${labelForLimit(limit.type)} limit resets today (${formatShortReset(
+                  limit.nextResetAt,
+                  tz
+                )})`,
+                now
+              )
+            ) {
+              changed = true;
+            }
           }
         }
       }
@@ -367,7 +521,7 @@ export class MockAgentApi implements AgentApi {
   async listAgents(userId: string): Promise<Agent[]> {
     return withUserLock(userId, async () => {
       const store = await loadUserStore(userId);
-      if (refreshLimits(store)) {
+      if (refreshLimits(userId, store)) {
         await persistUserStore(userId, store);
       }
       return structuredClone(store.agents);
@@ -405,7 +559,9 @@ export class MockAgentApi implements AgentApi {
 
   async getAgent(userId: string, agentId: string): Promise<Agent> {
     const store = await loadUserStore(userId);
-    refreshLimits(store);
+    if (refreshLimits(userId, store)) {
+      await persistUserStore(userId, store);
+    }
     const agent = store.agents.find((item) => item.id === agentId);
     if (!agent) {
       throw new AgentApiError(404, "NOT_FOUND", "Agent not found");
@@ -516,16 +672,21 @@ export class MockAgentApi implements AgentApi {
   }
 
   async listNotifications(userId: string, cursor?: string): Promise<NotificationsPage> {
-    const store = await loadUserStore(userId);
-    const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
-    const pageSize = 20;
-    const items = store.notifications.slice(start, start + pageSize);
-    const nextCursor =
-      start + pageSize < store.notifications.length ? String(start + pageSize) : null;
-    return {
-      items: structuredClone(items),
-      nextCursor,
-    };
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      if (refreshLimits(userId, store)) {
+        await persistUserStore(userId, store);
+      }
+      const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
+      const pageSize = 20;
+      const items = store.notifications.slice(start, start + pageSize);
+      const nextCursor =
+        start + pageSize < store.notifications.length ? String(start + pageSize) : null;
+      return {
+        items: structuredClone(items),
+        nextCursor,
+      };
+    });
   }
 
   async markNotificationRead(userId: string, notificationId: string): Promise<void> {
@@ -642,10 +803,10 @@ export class MockAgentApi implements AgentApi {
     const targetHash = hashWidgetToken(token);
 
     if (isMemoryOnlyMode()) {
-      for (const store of getStores().values()) {
+      for (const [uid, store] of getStores().entries()) {
         const match = store.widgets.find((item) => item.tokenHash === targetHash);
         if (match) {
-          refreshLimits(store);
+          refreshLimits(uid, store);
           return {
             items: store.agents.flatMap((agent) =>
               agent.limits.map((limit) => ({
@@ -670,7 +831,7 @@ export class MockAgentApi implements AgentApi {
       throw new AgentApiError(404, "NOT_FOUND", "Widget token not found");
     }
     const store = await loadUserStore(match.userId);
-    refreshLimits(store);
+    refreshLimits(match.userId, store);
     return {
       items: store.agents.flatMap((agent) =>
         agent.limits.map((limit) => ({

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
@@ -8,13 +9,15 @@ import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import type { DialAgentRing } from "@/Components/Shell/ResetDialCanvas";
 import { Button } from "@/Components/Ui/Button";
+import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
 import { cn } from "@/Lib/Utils";
+import type { Agent, Limit } from "@/Types/Contract";
 
 const ResetDialCanvas = dynamic(() => import("@/Components/Shell/ResetDialCanvas"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full w-full items-center justify-center">
-      <div className="h-36 w-36 animate-pulse rounded-full border-4 border-primary/25 border-t-primary" />
+      <div className="size-28 animate-pulse rounded-full border-4 border-primary/25 border-t-primary" />
     </div>
   ),
 });
@@ -94,14 +97,16 @@ function SvgArcFallback({
   onSelect,
   formProgress,
   formStatus,
+  dimEmpty = false,
 }: {
   rings: DialAgentRing[];
   selectedId: string;
   onSelect: (id: string) => void;
   formProgress: number;
   formStatus: "idle" | "error" | "success";
+  dimEmpty?: boolean;
 }) {
-  const radii = [74, 56, 38];
+  const radii = [74, 56, 38, 22];
   const arcLen = (r: number) => 2 * Math.PI * r * 0.83;
   const statusStroke =
     formStatus === "error" ? "#ef4444" : formStatus === "success" ? "#16a34a" : "#2452f5";
@@ -109,9 +114,9 @@ function SvgArcFallback({
   return (
     <svg
       viewBox="0 0 240 240"
-      className="h-full w-full max-h-[280px] select-none"
+      className={cn("h-full w-full max-h-[280px] select-none", dimEmpty && "opacity-35")}
       role="img"
-      aria-label="IdleDesk reset dial preview"
+      aria-label="IdleDesk reset dial"
     >
       <circle
         cx="120"
@@ -126,7 +131,7 @@ function SvgArcFallback({
         opacity={0.75}
       />
       {rings.map((ring, idx) => {
-        const r = radii[idx] ?? 38;
+        const r = radii[idx] ?? 22;
         const maxDash = arcLen(r);
         const circ = 2 * Math.PI * r;
         const filled = maxDash * Math.max(0.04, Math.min(1, ring.remainingRatio));
@@ -174,7 +179,25 @@ function SvgArcFallback({
   );
 }
 
-export function ResetDial({ compact = false }: { compact?: boolean }) {
+interface ResetDialProps {
+  compact?: boolean;
+  mode?: "auth" | "dashboard";
+  agents?: Agent[];
+  nowMs?: number;
+  timezone?: string;
+  onHighlightLimit?: (limitId: string | null) => void;
+}
+
+const DASHBOARD_COLORS = ["#2452f5", "#3b82f6", "#60a5fa", "#5bb8ff"];
+
+export function ResetDial({
+  compact = false,
+  mode = "auth",
+  agents = [],
+  nowMs = 0,
+  timezone = "UTC",
+  onHighlightLimit,
+}: ResetDialProps) {
   const { resolvedTheme } = useTheme();
   const { progress: formProgress, status: formStatus } = useAuthDial();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -187,14 +210,19 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
   const [webglSupported, setWebglSupported] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
+  const [tabHidden, setTabHidden] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
     media.addEventListener("change", onChange);
 
+    const onVis = () => setTabHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVis);
+
     queueMicrotask(() => {
       setReducedMotion(media.matches);
+      setTabHidden(document.visibilityState === "hidden");
       try {
         const canvas = document.createElement("canvas");
         const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
@@ -204,7 +232,10 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
       }
     });
 
-    return () => media.removeEventListener("change", onChange);
+    return () => {
+      media.removeEventListener("change", onChange);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   useEffect(() => {
@@ -221,6 +252,7 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
   }, []);
 
   useEffect(() => {
+    if (mode === "dashboard") return;
     const timer = window.setInterval(() => {
       setRemainingMap((prev) => {
         const next: Record<string, number> = {};
@@ -238,24 +270,142 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [mode]);
 
-  const rings: DialAgentRing[] = useMemo(
-    () =>
-      DEMO_AGENTS.map((agent) => {
-        const rem = remainingMap[agent.id] ?? 0;
-        const elapsedRatio = Math.max(0.06, 1 - rem / agent.totalSeconds);
+  const activeDashboardTimers = useMemo(() => {
+    if (mode !== "dashboard") return [] as Array<{ agent: Agent; limit: Limit; resetMs: number }>;
+    const list: Array<{ agent: Agent; limit: Limit; resetMs: number }> = [];
+    for (const agent of agents) {
+      for (const limit of agent.limits) {
+        if (limit.status === "COOLING" && limit.nextResetAt) {
+          const resetMs = new Date(limit.nextResetAt).getTime();
+          if (resetMs > nowMs) {
+            list.push({ agent, limit, resetMs });
+          }
+        }
+      }
+    }
+    list.sort((a, b) => a.resetMs - b.resetMs);
+    return list;
+  }, [mode, agents, nowMs]);
+
+  const topDashboardTimers = activeDashboardTimers.slice(0, 4);
+  const extraCount = Math.max(0, activeDashboardTimers.length - 4);
+
+  const rings: DialAgentRing[] = useMemo(() => {
+    if (mode === "dashboard") {
+      if (topDashboardTimers.length === 0) {
+        return [{ id: "empty", name: "No active timers", remainingRatio: 0.1, color: "#5f6470" }];
+      }
+      return topDashboardTimers.map((entry, idx) => {
+        const spanMs =
+          entry.limit.type === "FIVE_HOUR"
+            ? 5 * 3600 * 1000
+            : entry.limit.type === "WEEKLY"
+              ? 7 * 24 * 3600 * 1000
+              : 30 * 24 * 3600 * 1000;
+        const remainingMs = Math.max(0, entry.resetMs - nowMs);
         return {
-          id: agent.id,
-          name: agent.name,
-          remainingRatio: activeCooldowns[agent.id]
-            ? Math.max(0.06, rem / agent.totalSeconds)
-            : elapsedRatio,
-          color: agent.color,
+          id: entry.limit.id,
+          name: `${entry.agent.name} · ${entry.limit.scope}`,
+          remainingRatio: Math.max(0.05, Math.min(1, remainingMs / spanMs)),
+          color: DASHBOARD_COLORS[idx] ?? "#2452f5",
         };
-      }),
-    [remainingMap, activeCooldowns]
-  );
+      });
+    }
+
+    return DEMO_AGENTS.map((agent) => {
+      const rem = remainingMap[agent.id] ?? 0;
+      const elapsedRatio = Math.max(0.06, 1 - rem / agent.totalSeconds);
+      return {
+        id: agent.id,
+        name: agent.name,
+        remainingRatio: activeCooldowns[agent.id]
+          ? Math.max(0.06, rem / agent.totalSeconds)
+          : elapsedRatio,
+        color: agent.color,
+      };
+    });
+  }, [mode, topDashboardTimers, nowMs, remainingMap, activeCooldowns]);
+
+  const use3D = webglSupported && !reducedMotion;
+  const paused = !isVisible || tabHidden;
+
+  if (mode === "dashboard") {
+    const inspected =
+      topDashboardTimers.find((t) => t.limit.id === selectedId) ?? topDashboardTimers[0] ?? null;
+
+    const fallbackSvg = (
+      <SvgArcFallback
+        rings={rings}
+        selectedId={inspected?.limit.id ?? "empty"}
+        onSelect={(id) => {
+          setSelectedId(id);
+          onHighlightLimit?.(id === "empty" ? null : id);
+        }}
+        formProgress={topDashboardTimers.length > 0 ? 1 : 0.12}
+        formStatus="idle"
+        dimEmpty={topDashboardTimers.length === 0}
+      />
+    );
+
+    return (
+      <div
+        ref={containerRef}
+        className="flex flex-col items-center gap-2 text-center"
+        aria-label="Live reset dial"
+      >
+        <div className="touch-pan-y h-[160px] w-[160px] sm:h-[200px] sm:w-[200px] lg:h-[240px] lg:w-[240px]">
+          {use3D && topDashboardTimers.length > 0 ? (
+            <DialErrorBoundary fallback={fallbackSvg}>
+              <ResetDialCanvas
+                rings={rings}
+                selectedId={inspected?.limit.id ?? ""}
+                onSelect={(id) => {
+                  setSelectedId(id);
+                  onHighlightLimit?.(id);
+                }}
+                formProgress={1}
+                formStatus="idle"
+                paused={paused}
+                isDark={resolvedTheme === "dark"}
+                springBack
+              />
+            </DialErrorBoundary>
+          ) : (
+            fallbackSvg
+          )}
+        </div>
+
+        {inspected ? (
+          <div className="space-y-0.5">
+            <p className="text-[12px] font-medium text-foreground">
+              {inspected.agent.name} · {inspected.limit.scope} (
+              {formatLimitTypeLabel(inspected.limit.type)})
+            </p>
+            <p className="font-mono text-[14px] font-semibold tabular-nums text-primary">
+              {formatCountdown(inspected.limit.nextResetAt, nowMs)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Resets {formatLocalDateTime(inspected.limit.nextResetAt, timezone)}
+              {extraCount > 0 ? ` · +${extraCount} more` : ""}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            <p className="text-[12px] text-muted-foreground">No active timers</p>
+            <Link
+              href="/agents/new"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:underline"
+            >
+              <AnimatedIcon kind="plus" className="size-3" />
+              Add timer
+            </Link>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const selectedAgent = DEMO_AGENTS.find((a) => a.id === selectedId) ?? DEMO_AGENTS[0];
   const selectedRemaining = remainingMap[selectedAgent.id] ?? 0;
@@ -275,8 +425,6 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
     setActiveCooldowns({});
   }
 
-  const use3D = webglSupported && !reducedMotion;
-
   const fallbackSvg = (
     <SvgArcFallback
       rings={rings}
@@ -291,17 +439,44 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
     return (
       <div
         ref={containerRef}
-        className="w-full border-b border-border bg-secondary/40 px-4 py-4"
+        className="w-full border-b border-border bg-secondary/40 px-4 py-2.5"
         aria-label="Interactive reset dial demo"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              Demo
-            </span>
-            <span className="text-[13px] font-semibold text-foreground">Reset dial</span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-12 w-12 shrink-0">
+              {use3D ? (
+                <DialErrorBoundary fallback={fallbackSvg}>
+                  <ResetDialCanvas
+                    rings={rings}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    formProgress={formProgress}
+                    formStatus={formStatus}
+                    paused={paused}
+                    isDark={resolvedTheme === "dark"}
+                  />
+                </DialErrorBoundary>
+              ) : (
+                fallbackSvg
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-full border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  Demo
+                </span>
+                <p className="truncate text-[12px] font-medium text-foreground">
+                  {selectedAgent.name}
+                </p>
+              </div>
+              <p className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
+                {formatDuration(selectedRemaining)}
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5">
+
+          <div className="flex shrink-0 items-center gap-1.5">
             {DEMO_AGENTS.map((agent) => (
               <button
                 key={agent.id}
@@ -309,53 +484,24 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
                 onClick={() => setSelectedId(agent.id)}
                 aria-label={`Inspect ${agent.name} demo window`}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-medium transition-colors",
+                  "rounded-full border p-1 transition-colors",
                   selectedId === agent.id
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border bg-background text-muted-foreground hover:text-foreground"
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-background"
                 )}
               >
                 <AgentLogo name={agent.name} logoUrl={null} presetKey={agent.presetKey} size="sm" />
               </button>
             ))}
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-4">
-          <div className="h-24 w-24 shrink-0">
-            {use3D ? (
-              <DialErrorBoundary fallback={fallbackSvg}>
-                <ResetDialCanvas
-                  rings={rings}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  formProgress={formProgress}
-                  formStatus={formStatus}
-                  paused={!isVisible}
-                  isDark={resolvedTheme === "dark"}
-                />
-              </DialErrorBoundary>
-            ) : (
-              fallbackSvg
-            )}
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="truncate text-[13px] font-medium text-foreground">
-              {selectedAgent.name} ·{" "}
-              <span className="text-muted-foreground">{selectedAgent.windowLabel}</span>
-            </p>
-            <p className="font-mono text-[16px] font-semibold tabular-nums text-foreground">
-              {formatDuration(selectedRemaining)}
-            </p>
             <Button
               type="button"
-              size="sm"
+              size="xs"
               variant="outline"
               onClick={handleHitLimit}
-              className="h-7 gap-1.5 rounded-[8px] px-2.5 text-[12px]"
+              className="h-7 gap-1 rounded-[8px] px-2 text-[11px]"
             >
-              <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
-              Hit my limit
+              <AnimatedIcon kind="flame" className="size-3 text-soon" />
+              Hit
             </Button>
           </div>
         </div>
@@ -397,7 +543,7 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
               onSelect={setSelectedId}
               formProgress={formProgress}
               formStatus={formStatus}
-              paused={!isVisible}
+              paused={paused}
               isDark={resolvedTheme === "dark"}
             />
           </DialErrorBoundary>

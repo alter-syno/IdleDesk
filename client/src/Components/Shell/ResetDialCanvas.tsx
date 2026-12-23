@@ -20,12 +20,13 @@ interface ResetDialCanvasProps {
   formStatus: AuthDialStatus;
   paused: boolean;
   isDark: boolean;
+  springBack?: boolean;
 }
 
 const ARC_START = Math.PI * 0.42;
 const ARC_SPAN = Math.PI * 1.66;
-const RING_RADII = [1.32, 0.98, 0.64];
-const RING_THICKNESS = [0.095, 0.085, 0.075];
+const RING_RADII = [1.32, 1.0, 0.7, 0.42];
+const RING_THICKNESS = [0.095, 0.085, 0.075, 0.068];
 
 function OpenArcMesh({
   radius,
@@ -114,6 +115,7 @@ function DialScene({
   formStatus,
   paused,
   isDark,
+  springBack = false,
 }: ResetDialCanvasProps) {
   const groupRef = useRef<THREE.Group>(null);
   const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
@@ -160,8 +162,13 @@ function DialScene({
     if (!grp) return;
 
     if (!paused && !dragRef.current.active && formStatus !== "error") {
-      targetRotRef.current.y = Math.sin(state.clock.elapsedTime * 0.45) * 0.2 - 0.1;
-      targetRotRef.current.x = Math.cos(state.clock.elapsedTime * 0.35) * 0.07 - 0.1;
+      if (springBack) {
+        targetRotRef.current.y = -0.08;
+        targetRotRef.current.x = -0.08;
+      } else {
+        targetRotRef.current.y = Math.sin(state.clock.elapsedTime * 0.45) * 0.2 - 0.1;
+        targetRotRef.current.x = Math.cos(state.clock.elapsedTime * 0.35) * 0.07 - 0.1;
+      }
     }
 
     const step = Math.min(1, delta * 5.5);

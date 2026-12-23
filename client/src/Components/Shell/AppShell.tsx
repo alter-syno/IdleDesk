@@ -1,20 +1,5 @@
 "use client";
 
-import {
-  Bell,
-  Code2,
-  LayoutDashboard,
-  Loader2,
-  LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Search,
-  Settings,
-  Trash2,
-  X,
-} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/Components/Dialogs/CompleteProfileModal";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
-import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { AnimatedIcon, type AnimatedIconKind } from "@/Components/Motion/AnimatedIcon";
 import { PageReveal, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { CommandMenu } from "@/Components/Shell/CommandMenu";
@@ -49,35 +34,40 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS = [
+const NAV_ITEMS: Array<{
+  href: string;
+  label: string;
+  icon: AnimatedIconKind;
+  tip: string;
+}> = [
   {
     href: "/dashboard",
     label: "Dashboard",
-    icon: LayoutDashboard,
+    icon: "dashboard",
     tip: "Live agent cooldowns and reset rail",
   },
   {
     href: "/agents/new",
     label: "Add timer",
-    icon: Plus,
+    icon: "plus",
     tip: "Add a new agent or timer (Shortcut: N)",
   },
   {
     href: "/notifications",
     label: "Notifications",
-    icon: Bell,
+    icon: "bell",
     tip: "Recent reset, soon, and today alerts",
   },
   {
     href: "/embeds",
     label: "Embeds",
-    icon: Code2,
+    icon: "code",
     tip: "Notion iframe, iOS Scriptable, and PWA widgets",
   },
   {
     href: "/settings",
     label: "Settings",
-    icon: Settings,
+    icon: "settings",
     tip: "Profile, timezone, alert preferences, and security",
   },
 ];
@@ -160,10 +150,12 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
       setUnreadCount(0);
     };
     window.addEventListener("idledesk:notifications-cleared", onCleared);
+    window.addEventListener("idledesk:notifications-updated", pollNotifications);
     return () => {
       active = false;
       clearInterval(interval);
       window.removeEventListener("idledesk:notifications-cleared", onCleared);
+      window.removeEventListener("idledesk:notifications-updated", pollNotifications);
     };
   }, []);
 
@@ -262,7 +254,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                   aria-label="Collapse sidebar"
                   onClick={() => setCollapsed(true)}
                 >
-                  <PanelLeftClose className="size-4" />
+                  <AnimatedIcon kind="panel-close" className="size-4" />
                 </Button>
               </Tooltip>
             ) : null}
@@ -278,7 +270,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                   aria-label="Expand sidebar"
                   onClick={() => setCollapsed(false)}
                 >
-                  <PanelLeftOpen className="size-4" />
+                  <AnimatedIcon kind="panel-open" className="size-4" />
                 </Button>
               </Tooltip>
             </div>
@@ -286,7 +278,6 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
 
           <nav aria-label="Primary navigation" className="space-y-1">
             {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
               const active =
                 pathname === item.href ||
                 (item.href !== "/dashboard" && pathname.startsWith(item.href));
@@ -311,7 +302,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                       />
                     ) : null}
                     <span className="relative z-10 flex items-center gap-2.5">
-                      <Icon className="size-4 shrink-0" />
+                      <AnimatedIcon kind={item.icon} active={active} className="size-4 shrink-0" />
                       {!isCollapsed ? <span>{item.label}</span> : null}
                     </span>
                     {item.href === "/notifications" && unreadCount > 0 ? (
@@ -365,7 +356,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
               )}
               onClick={() => setLogoutConfirmOpen(true)}
             >
-              <LogOut className="size-4 shrink-0" />
+              <AnimatedIcon kind="logout" className="size-4 shrink-0" />
               {!isCollapsed ? <span>Sign out</span> : null}
             </Button>
           </Tooltip>
@@ -409,7 +400,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 onClick={() => setDrawerOpen(false)}
                 className="absolute top-3 right-3 rounded-[8px] p-1 text-muted-foreground hover:text-foreground"
               >
-                <X className="size-4" />
+                <AnimatedIcon kind="close" className="size-4" />
               </button>
               {renderSidebar(false, true)}
             </motion.aside>
@@ -428,7 +419,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
               aria-label="Open navigation"
               onClick={() => setDrawerOpen(true)}
             >
-              <Menu className="size-4" />
+              <AnimatedIcon kind="menu" className="size-4" />
             </Button>
             <Tooltip content="Quick jump to commands and actions (Ctrl+K)" side="bottom">
               <Button
@@ -438,7 +429,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 onClick={() => setCommandOpen(true)}
                 className="h-8 gap-2 text-muted-foreground"
               >
-                <Search className="size-3.5" />
+                <AnimatedIcon kind="search" className="size-3.5" />
                 <span className="hidden sm:inline">Search commands...</span>
                 <kbd className="hidden rounded border border-border bg-secondary px-1.5 py-0.5 text-[13px] sm:inline">
                   Ctrl+K
@@ -454,7 +445,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 side="bottom"
               >
                 <span className="inline-flex items-center gap-1.5 rounded-[12px] border border-border bg-secondary px-2.5 py-1 text-[13px] text-muted-foreground">
-                  <Loader2 className="size-3 animate-spin" />
+                  <AnimatedIcon kind="loader" active className="size-3" />
                   Waking the server
                 </span>
               </Tooltip>
@@ -495,7 +486,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                           onClick={() => setClearNotifsOpen(true)}
                           className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                         >
-                          <Trash2 className="size-3" />
+                          <AnimatedIcon kind="trash" className="size-3" />
                           Clear
                         </button>
                       ) : null}

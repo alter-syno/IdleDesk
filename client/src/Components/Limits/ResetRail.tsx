@@ -31,16 +31,8 @@ const WINDOW_DURATION_MS: Record<"FIVE_HOUR" | "WEEKLY", number> = {
   WEEKLY: 7 * 24 * 60 * 60 * 1000,
 };
 
-function getUrgencyTone(remainingMs: number, spanMs: number) {
-  const ratio = Math.max(0, Math.min(1, remainingMs / spanMs));
-  if (ratio >= 2 / 3) {
-    return {
-      barClass: "bg-destructive/20 border-r-2 border-destructive text-foreground",
-      lineClass: "bg-destructive",
-      textClass: "text-destructive",
-    };
-  }
-  if (ratio >= 1 / 3) {
+function getUrgencyTone(remainingMs: number) {
+  if (remainingMs <= 30 * 60 * 1000) {
     return {
       barClass: "bg-soon/20 border-r-2 border-soon text-foreground",
       lineClass: "bg-soon",
@@ -48,9 +40,9 @@ function getUrgencyTone(remainingMs: number, spanMs: number) {
     };
   }
   return {
-    barClass: "bg-ready/20 border-r-2 border-ready text-foreground",
-    lineClass: "bg-ready",
-    textClass: "text-ready",
+    barClass: "bg-primary/20 border-r-2 border-primary text-foreground",
+    lineClass: "bg-primary",
+    textClass: "text-primary",
   };
 }
 
@@ -224,7 +216,7 @@ export function ResetRail({
                         const clampedEnd = Math.min(resetMs, windowEndMs);
                         const remainingMs = clampedEnd - nowMs;
                         const widthPct = Math.max(8, Math.min(100, (remainingMs / spanMs) * 100));
-                        const { barClass, lineClass } = getUrgencyTone(remainingMs, spanMs);
+                        const { barClass, lineClass } = getUrgencyTone(remainingMs);
 
                         return (
                           <div
@@ -262,7 +254,12 @@ export function ResetRail({
                                 style={{ width: `${widthPct}%`, transformOrigin: "left center" }}
                                 className={`absolute inset-y-0 left-0 flex items-center justify-between gap-2 px-3 text-left text-[13px] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${barClass}`}
                               >
-                                <span className="truncate font-medium">{limit.scope}</span>
+                                <span className="truncate font-medium">
+                                  {limit.scope} ·{" "}
+                                  <span className="font-normal text-muted-foreground">
+                                    {formatLocalDateTime(limit.nextResetAt, timezone)}
+                                  </span>
+                                </span>
                                 <span className="shrink-0 font-semibold tabular-nums">
                                   {formatCountdown(limit.nextResetAt, nowMs)}
                                 </span>
@@ -284,7 +281,7 @@ export function ResetRail({
                 const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
                 const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
                 const { textClass } = !isReady
-                  ? getUrgencyTone(Math.min(resetMs, windowEndMs) - nowMs, spanMs)
+                  ? getUrgencyTone(Math.min(resetMs, windowEndMs) - nowMs)
                   : { textClass: "text-ready" };
 
                 return (

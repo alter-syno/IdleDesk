@@ -51,7 +51,7 @@ export function AuthLayout({
               </div>
             )}
 
-            <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-10">
+            <main className="flex flex-1 items-start justify-center px-5 pt-6 pb-10 sm:px-10 min-[900px]:items-center min-[900px]:py-8">
               <PageReveal className="mx-auto w-full max-w-[440px]">{children}</PageReveal>
             </main>
           </div>

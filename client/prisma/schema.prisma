@@ -82,3 +82,22 @@ model MockWidgetToken {
 
   @@index([userId])
 }
+
+model TimerEvent {
+  id           String    @id @default(cuid())
+  userId       String
+  agentId      String
+  agentName    String
+  presetKey    String
+  limitId      String
+  modelGroup   String
+  windowType   String
+  eventType    String
+  occurredAt   DateTime  @default(now())
+  nextResetAt  DateTime?
+  durationMins Int?
+  dedupKey     String?   @unique
+
+  @@index([userId, occurredAt(sort: Desc)])
+  @@index([userId, eventType, occurredAt(sort: Desc)])
+}

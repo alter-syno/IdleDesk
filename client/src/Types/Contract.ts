@@ -132,3 +132,45 @@ export interface UpdateRecipientInput {
 export interface CreateWidgetInput {
   label: string;
 }
+
+export type HistoryEventType =
+  "STARTED" | "LIMIT_HIT" | "RESET" | "EDITED" | "CANCELLED" | "ALERT_SENT";
+
+export interface TimerEventItem {
+  id: string;
+  agentId: string;
+  agentName: string;
+  presetKey: string;
+  limitId: string;
+  modelGroup: string;
+  windowType: LimitType;
+  eventType: HistoryEventType;
+  occurredAt: string;
+  nextResetAt: string | null;
+  durationMins: number | null;
+}
+
+export interface HistoryAnalytics {
+  days: 7 | 30;
+  timezone: string;
+  limitsHit7d: number;
+  limitsHitPrev7d: number;
+  limitsHitDelta: number;
+  totalLockoutMinutes7d: number;
+  agentNames: string[];
+  dailyStacked: Array<{
+    date: string;
+    label: string;
+    total: number;
+    byAgent: Record<string, number>;
+  }>;
+  heatmap: number[][];
+  lockoutByGroup: Array<{
+    key: string;
+    agentName: string;
+    modelGroup: string;
+    minutes: number;
+  }>;
+  insights: string[];
+  events: TimerEventItem[];
+}

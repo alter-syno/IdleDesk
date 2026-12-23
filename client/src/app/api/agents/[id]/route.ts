@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAgentApi } from "@/Lib/Api/Client";
 import { getSessionUser } from "@/Lib/Auth/Session";
+import { recordTimerEvent } from "@/Lib/History/Events";
 import {
   errorJson,
   handleApiError,
@@ -84,7 +85,28 @@ export async function DELETE(request: Request, context: RouteContext) {
 
   const { id } = await context.params;
   try {
+    const existing = await getAgentApi()
+      .getAgent(user.id, id)
+      .catch(() => null);
     await getAgentApi().deleteAgent(user.id, id);
+    if (existing) {
+      const now = new Date();
+      for (const lim of existing.limits) {
+        if (lim.status === "COOLING") {
+          await recordTimerEvent({
+            userId: user.id,
+            agentId: existing.id,
+            agentName: existing.name,
+            presetKey: existing.presetKey,
+            limitId: lim.id,
+            modelGroup: lim.scope,
+            windowType: lim.type,
+            eventType: "CANCELLED",
+            occurredAt: now,
+          });
+        }
+      }
+    }
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     return handleApiError(error);
