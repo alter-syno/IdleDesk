@@ -36,3 +36,14 @@ pub async fn mark_read(
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
+
+pub async fn mark_all_read(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<StatusCode, AppError> {
+    state
+        .notification_service
+        .mark_all_read(&user.user_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}

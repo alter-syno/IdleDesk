@@ -30,4 +30,8 @@ impl NotificationService {
         }
         Ok(())
     }
+
+    pub async fn mark_all_read(&self, user_id: &str) -> Result<u64, AppError> {
+        self.repo.mark_all_read(user_id, Utc::now()).await
+    }
 }

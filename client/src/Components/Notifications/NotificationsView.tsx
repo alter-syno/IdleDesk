@@ -21,6 +21,7 @@ export function NotificationsView() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
 
   async function load(cursor?: string) {
     try {
@@ -59,10 +60,39 @@ export function NotificationsView() {
       }
     }
     init();
+    const onReadAll = () => {
+      const nowIso = new Date().toISOString();
+      setItems((prev) => prev.map((item) => ({ ...item, readAt: item.readAt ?? nowIso })));
+    };
+    const onCleared = () => {
+      setItems([]);
+      setNextCursor(null);
+    };
+    window.addEventListener("idledesk:notifications-read-all", onReadAll);
+    window.addEventListener("idledesk:notifications-cleared", onCleared);
     return () => {
       active = false;
+      window.removeEventListener("idledesk:notifications-read-all", onReadAll);
+      window.removeEventListener("idledesk:notifications-cleared", onCleared);
     };
   }, []);
+
+  async function handleMarkAllRead() {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      const res = await apiFetch("/api/notifications/read-all", { method: "POST" });
+      if (!res.ok) throw new Error("Could not mark all notifications as read");
+      const nowIso = new Date().toISOString();
+      setItems((prev) => prev.map((item) => ({ ...item, readAt: item.readAt ?? nowIso })));
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-read-all"));
+      toast.success("All notifications marked as read");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update notifications");
+    } finally {
+      setMarkingAll(false);
+    }
+  }
 
   async function handleMarkRead(id: string) {
     try {
@@ -106,15 +136,29 @@ export function NotificationsView() {
           </p>
         </div>
         {items.length > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setClearConfirmOpen(true)}
-          >
-            <AnimatedIcon kind="trash" className="size-3.5" />
-            Clear notifications
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {items.some((item) => !item.readAt) ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={markingAll}
+                onClick={handleMarkAllRead}
+              >
+                <AnimatedIcon kind="check" className="size-3.5" />
+                {markingAll ? "Marking..." : "Mark all as read"}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setClearConfirmOpen(true)}
+            >
+              <AnimatedIcon kind="trash" className="size-3.5" />
+              Clear notifications
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -135,7 +179,7 @@ export function NotificationsView() {
                 key={item.id}
                 layoutId={`notif-${item.id}`}
                 className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${
-                  unread ? "bg-accent/30" : ""
+                  unread ? "bg-accent/30" : "opacity-75"
                 }`}
               >
                 <div className="space-y-1 min-w-0">
@@ -152,7 +196,9 @@ export function NotificationsView() {
                       <span className="size-2 rounded-full bg-primary" aria-label="Unread" />
                     ) : null}
                   </div>
-                  <p className="text-sm text-foreground">{item.message}</p>
+                  <p className={`text-sm ${unread ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+                    {item.message}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {new Date(item.createdAt).toLocaleString()} ·{" "}
                     <Link href={`/agents/${item.agentId}`} className="underline">

@@ -178,8 +178,19 @@ export function DashboardView() {
       }
     }
     void init();
+    const onReadAll = () => {
+      const nowIso = new Date().toISOString();
+      setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
+    };
+    const onCleared = () => {
+      setNotifications([]);
+    };
+    window.addEventListener("idledesk:notifications-read-all", onReadAll);
+    window.addEventListener("idledesk:notifications-cleared", onCleared);
     return () => {
       active = false;
+      window.removeEventListener("idledesk:notifications-read-all", onReadAll);
+      window.removeEventListener("idledesk:notifications-cleared", onCleared);
     };
   }, [historyDays]);
 
@@ -362,6 +373,7 @@ export function DashboardView() {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n))
       );
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-updated"));
     } catch {}
   }
 
@@ -465,9 +477,9 @@ export function DashboardView() {
   const heroRemainingRatio = heroIsReady
     ? 0
     : Math.max(0, Math.min(1, heroRemainingMs / heroSpanMs));
-  const heroElapsedPct = heroIsReady
-    ? 100
-    : Math.max(0, Math.min(100, (1 - heroRemainingRatio) * 100));
+  const heroRemainingPct = heroIsReady
+    ? 0
+    : Math.max(0, Math.min(100, heroRemainingRatio * 100));
   const heroSoon = Boolean(selectedEntry) && !heroIsReady && heroRemainingMs <= 30 * 60_000;
 
   const lockout7dMins = analytics?.totalLockoutMinutes7d ?? 0;
@@ -477,16 +489,19 @@ export function DashboardView() {
       : `${lockout7dMins}m`;
 
   return (
-    <PageReveal loading={loading} skeleton={<DashboardSkeleton />} className="space-y-6">
-      <section className="flex flex-col items-center justify-between gap-6 rounded-[20px] border border-border bg-card p-5 sm:p-6 lg:flex-row">
-        <div className="w-full space-y-5 lg:max-w-xl">
+    <PageReveal loading={loading} skeleton={<DashboardSkeleton />} className="space-y-4 sm:space-y-6">
+      <section className="flex flex-col items-center justify-between gap-[var(--mobile-gap)] rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] sm:gap-6 sm:rounded-[20px] sm:p-6 lg:flex-row">
+        <div className="w-full min-w-0 space-y-3 sm:space-y-5 lg:max-w-xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-[22px] font-semibold tracking-tight">Dashboard</h1>
+            <h1 className="text-[length:var(--mobile-title)] font-semibold tracking-tight sm:text-[22px]">
+              Dashboard
+            </h1>
             {isCustomSelection && defaultEntry ? (
               <Button
                 type="button"
                 size="xs"
                 variant="outline"
+                className="h-7 text-[12px] sm:text-[13px]"
                 onClick={() => setSelectedTimerId(defaultEntry.limit.id)}
               >
                 <AnimatedIcon kind="arrow-left" className="size-3" />
@@ -496,25 +511,30 @@ export function DashboardView() {
           </div>
 
           {selectedEntry ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2.5">
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-start gap-2.5">
                 <AgentLogo
                   name={selectedEntry.agent.name}
                   logoUrl={selectedEntry.agent.logoUrl}
                   presetKey={selectedEntry.agent.presetKey}
                   size="md"
                 />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="text-[16px] font-semibold text-foreground">
                       {selectedEntry.agent.name}
                     </span>
-                    <Badge>{formatLimitTypeLabel(selectedEntry.limit.type)}</Badge>
-                    <Badge variant={heroIsReady ? "ready" : heroSoon ? "soon" : "outline"}>
+                    <Badge className="h-6 text-[12px] sm:h-auto sm:text-[13px]">
+                      {formatLimitTypeLabel(selectedEntry.limit.type)}
+                    </Badge>
+                    <Badge
+                      variant={heroIsReady ? "ready" : heroSoon ? "soon" : "outline"}
+                      className="h-6 text-[12px] sm:h-auto sm:text-[13px]"
+                    >
                       {heroIsReady ? "Ready" : heroSoon ? "Soon" : "Cooling"}
                     </Badge>
                   </div>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="mt-0.5 text-[12px] text-muted-foreground sm:text-[13px]">
                     {selectedEntry.limit.scope}
                     {!heroIsReady
                       ? ` · Resets ${formatLocalDateTime(selectedEntry.limit.nextResetAt, prefs.timezone)}`
@@ -529,6 +549,37 @@ export function DashboardView() {
                 isReady={heroIsReady}
                 size="hero"
                 className="w-full"
+                mobileCenter={
+                  <div className="flex flex-col items-center gap-1.5">
+                    <p
+                      className={cn(
+                        "whitespace-nowrap font-mono leading-none font-semibold tracking-tight tabular-nums text-foreground",
+                        !heroIsReady &&
+                          formatCountdown(selectedEntry.limit.nextResetAt, nowMs).length > 13
+                          ? "text-[20px]"
+                          : "text-[length:var(--mobile-countdown)]"
+                      )}
+                    >
+                      <RollingNumber
+                        text={
+                          heroIsReady
+                            ? "Ready"
+                            : formatCountdown(selectedEntry.limit.nextResetAt, nowMs)
+                        }
+                      />
+                    </p>
+                    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-secondary">
+                      <motion.div
+                        className={cn(
+                          "h-full rounded-full",
+                          heroIsReady ? "bg-ready" : heroSoon ? "bg-soon" : "bg-primary"
+                        )}
+                        animate={{ width: `${heroRemainingPct}%` }}
+                        transition={{ duration: 0.35, ease: MOTION_EASE.out }}
+                      />
+                    </div>
+                  </div>
+                }
               >
                 <div className="space-y-2">
                   <p className="font-mono text-[30px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[40px]">
@@ -546,20 +597,21 @@ export function DashboardView() {
                         "h-full rounded-full",
                         heroIsReady ? "bg-ready" : heroSoon ? "bg-soon" : "bg-primary"
                       )}
-                      animate={{ width: `${heroElapsedPct}%` }}
+                      animate={{ width: `${heroRemainingPct}%` }}
                       transition={{ duration: 0.35, ease: MOTION_EASE.out }}
                     />
                   </div>
                 </div>
               </CountdownGauge>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 {heroIsReady ? (
                   selectedEntry.limit.type === "FIVE_HOUR" ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="col-span-2 h-10 w-full text-[13px] sm:col-span-1 sm:h-8 sm:w-auto"
                       onClick={() => setStartTarget(selectedEntry)}
                     >
                       <AnimatedIcon kind="flame" className="size-4 text-soon" />I hit my limit
@@ -569,6 +621,7 @@ export function DashboardView() {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="col-span-2 h-10 w-full text-[13px] sm:col-span-1 sm:h-8 sm:w-auto"
                       onClick={() => {
                         setFixedHitTarget(selectedEntry);
                         setFixedResetValue(defaultFixedResetInput(selectedEntry.limit));
@@ -584,6 +637,7 @@ export function DashboardView() {
                   size="sm"
                   variant={selectedEntry.limit.alertsEnabled ? "secondary" : "outline"}
                   disabled={togglingLimitId === selectedEntry.limit.id}
+                  className="h-10 w-full text-[13px] sm:h-8 sm:w-auto"
                   onClick={() => handleToggleAlerts(selectedEntry.agent, selectedEntry.limit)}
                 >
                   <AnimatedIcon
@@ -594,15 +648,15 @@ export function DashboardView() {
                   {selectedEntry.limit.alertsEnabled ? "Alerts on" : "Alert me"}
                 </Button>
 
-                <Link href={`/agents/${selectedEntry.agent.id}`}>
-                  <Button type="button" size="sm" variant="outline">
+                <Link href={`/agents/${selectedEntry.agent.id}`} className="w-full sm:w-auto">
+                  <Button type="button" size="sm" variant="outline" className="h-10 w-full text-[13px] sm:h-8 sm:w-auto">
                     <AnimatedIcon kind="edit" className="size-3.5" />
                     Edit
                   </Button>
                 </Link>
 
-                <Link href="/agents/new">
-                  <Button size="sm">
+                <Link href="/agents/new" className="col-span-2 w-full sm:col-span-1 sm:w-auto">
+                  <Button size="sm" className="h-10 w-full text-[13px] sm:h-8 sm:w-auto">
                     <AnimatedIcon kind="plus" className="size-4" />
                     Add timer
                   </Button>
@@ -612,14 +666,14 @@ export function DashboardView() {
           ) : null}
 
           {upNextChips.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[12px] text-muted-foreground">Up next:</span>
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2">
+              <span className="hidden text-[12px] text-muted-foreground sm:inline">Up next:</span>
               {upNextChips.map((chip) => (
                 <button
                   key={chip.limit.id}
                   type="button"
                   onClick={() => setSelectedTimerId(chip.limit.id)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-[12px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex min-h-[24px] max-w-full items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-[12px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <AgentLogo
                     name={chip.agent.name}
@@ -627,8 +681,10 @@ export function DashboardView() {
                     presetKey={chip.agent.presetKey}
                     size="sm"
                   />
-                  <span className="font-medium text-foreground">{chip.agent.name}</span>
-                  <span className="font-mono text-muted-foreground tabular-nums">
+                  <span className="truncate font-medium text-foreground">
+                    {chip.agent.name} · {chip.limit.scope} · {formatLimitTypeLabel(chip.limit.type)}
+                  </span>
+                  <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
                     <RollingNumber text={formatCountdown(chip.limit.nextResetAt, nowMs)} />
                   </span>
                 </button>
@@ -637,59 +693,61 @@ export function DashboardView() {
           ) : null}
         </div>
 
-        <ResetDial
-          mode="dashboard"
-          agents={agents}
-          nowMs={nowMs}
-          timezone={prefs.timezone}
-          selectedId={selectedEntry?.limit.id ?? null}
-          onSelect={(limitId) => setSelectedTimerId(limitId)}
-        />
+        <div className="hidden sm:block">
+          <ResetDial
+            mode="dashboard"
+            agents={agents}
+            nowMs={nowMs}
+            timezone={prefs.timezone}
+            selectedId={selectedEntry?.limit.id ?? null}
+            onSelect={(limitId) => setSelectedTimerId(limitId)}
+          />
+        </div>
       </section>
 
       <section
         aria-label="Key timer statistics"
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-[var(--mobile-gap)] lg:grid-cols-4"
       >
-        <div className="rounded-[16px] border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+        <div className="min-h-[88px] rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)]">
+          <div className="flex items-center justify-between text-[12px] text-muted-foreground sm:text-[13px]">
             <span>Available now</span>
             <Tooltip content="Count of tracked model limits currently in READY state.">
               <AnimatedIcon kind="info" className="size-3.5" />
             </Tooltip>
           </div>
-          <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-ready">
+          <p className="mt-1 font-mono text-[length:var(--mobile-stat)] font-semibold tabular-nums text-ready sm:text-[28px]">
             <RollingNumber value={readyItems.length} />
           </p>
         </div>
 
-        <div className="rounded-[16px] border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+        <div className="min-h-[88px] rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)]">
+          <div className="flex items-center justify-between text-[12px] text-muted-foreground sm:text-[13px]">
             <span>Cooling down</span>
             <Tooltip content="Count of active limits currently counting down to reset.">
               <AnimatedIcon kind="info" className="size-3.5" />
             </Tooltip>
           </div>
-          <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-primary">
+          <p className="mt-1 font-mono text-[length:var(--mobile-stat)] font-semibold tabular-nums text-primary sm:text-[28px]">
             <RollingNumber value={coolingItems.length} />
           </p>
         </div>
 
-        <div className="rounded-[16px] border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+        <div className="min-h-[88px] rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)]">
+          <div className="flex items-center justify-between text-[12px] text-muted-foreground sm:text-[13px]">
             <span>Limits hit (7d)</span>
             <Tooltip content="Recorded limit hits and window starts in the last 7 days vs the previous 7 days.">
               <AnimatedIcon kind="info" className="size-3.5" />
             </Tooltip>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <p className="font-mono text-[28px] font-semibold tabular-nums text-foreground">
+          <div className="mt-1 flex items-baseline gap-1.5 sm:gap-2">
+            <p className="font-mono text-[length:var(--mobile-stat)] font-semibold tabular-nums text-foreground sm:text-[28px]">
               <RollingNumber value={analytics?.limitsHit7d ?? 0} />
             </p>
             {analytics && analytics.limitsHitDelta !== 0 ? (
               <span
                 className={cn(
-                  "text-[12px] font-medium tabular-nums",
+                  "truncate text-[12px] font-medium tabular-nums",
                   analytics.limitsHitDelta > 0 ? "text-soon" : "text-ready"
                 )}
               >
@@ -702,14 +760,14 @@ export function DashboardView() {
           </div>
         </div>
 
-        <div className="rounded-[16px] border border-border bg-card p-4">
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+        <div className="min-h-[88px] rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)]">
+          <div className="flex items-center justify-between text-[12px] text-muted-foreground sm:text-[13px]">
             <span>Locked out (7d)</span>
             <Tooltip content="Total time spent locked out over the last 7 days, merging overlapping cooldowns.">
               <AnimatedIcon kind="info" className="size-3.5" />
             </Tooltip>
           </div>
-          <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-foreground">
+          <p className="mt-1 font-mono text-[length:var(--mobile-stat)] font-semibold tabular-nums text-foreground sm:text-[28px]">
             <RollingNumber text={lockout7dLabel} />
           </p>
         </div>
@@ -737,10 +795,12 @@ export function DashboardView() {
                 <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
               </Tooltip>
             </div>
-            <span className="text-[13px] text-muted-foreground">Timezone: {prefs.timezone}</span>
+            <span className="max-w-full break-words text-[12px] text-muted-foreground sm:text-[13px]">
+              Timezone: {prefs.timezone}
+            </span>
           </div>
 
-          <AnimatedList className="divide-y divide-border rounded-[20px] border border-border bg-card overflow-hidden">
+          <AnimatedList className="divide-y divide-border rounded-[var(--mobile-card-radius)] border border-border bg-card overflow-hidden sm:rounded-[20px]">
             {allTimers.map(({ agent, limit }) => {
               const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
               const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
@@ -763,7 +823,7 @@ export function DashboardView() {
                   key={limit.id}
                   layoutId={`timer-${limit.id}`}
                   className={cn(
-                    "group/timer flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color,transform] duration-150 hover:bg-secondary/40 active:scale-[0.995] md:hover:[transform:perspective(800px)_rotateX(1deg)]",
+                    "group/timer flex flex-col gap-3 p-[var(--mobile-card-pad)] transition-[background-color,transform] duration-150 hover:bg-secondary/40 active:scale-[0.995] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 sm:py-3 md:hover:[transform:perspective(800px)_rotateX(1deg)]",
                     selectedEntry?.limit.id === limit.id &&
                       "bg-primary/10 ring-1 ring-inset ring-primary/40"
                   )}
@@ -771,10 +831,11 @@ export function DashboardView() {
                   <button
                     type="button"
                     onClick={() => setSelectedTimerId(limit.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
+                    className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none sm:items-center"
                   >
                     <CountdownGauge
                       size="sm"
+                      className="hidden sm:inline-flex"
                       isReady={isReady}
                       isSoon={soon}
                       remainingRatio={
@@ -791,28 +852,42 @@ export function DashboardView() {
                         size="sm"
                       />
                     </ResetReadyPulse>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-[14px] font-medium text-foreground">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="text-[14px] font-medium text-foreground">
                           {agent.name}
                         </span>
-                        <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
-                        {isReady ? <Badge variant="ready">Ready</Badge> : null}
+                        <Badge className="h-6 text-[12px] sm:h-auto sm:text-[13px]">
+                          {formatLimitTypeLabel(limit.type)}
+                        </Badge>
+                        {isReady ? (
+                          <Badge variant="ready" className="h-6 text-[12px] sm:h-auto sm:text-[13px]">
+                            Ready
+                          </Badge>
+                        ) : null}
                         {blockedByHigherCap ? (
                           <Tooltip
                             content={`Your 5-hour window is ready, but usage is paused until ${formatLimitTypeLabel(
                               blockedByHigherCap.type
                             ).toLowerCase()} resets.`}
                           >
-                            <Badge variant="soon">
+                            <Badge variant="soon" className="h-6 text-[12px] sm:h-auto sm:text-[13px]">
                               Blocked by {formatLimitTypeLabel(blockedByHigherCap.type)}
                             </Badge>
                           </Tooltip>
                         ) : null}
-                        {soon ? <Badge variant="soon">Soon</Badge> : null}
-                        {today ? <Badge variant="outline">Today</Badge> : null}
+                        {soon ? (
+                          <Badge variant="soon" className="h-6 text-[12px] sm:h-auto sm:text-[13px]">
+                            Soon
+                          </Badge>
+                        ) : null}
+                        {today ? (
+                          <Badge variant="outline" className="h-6 text-[12px] sm:h-auto sm:text-[13px]">
+                            Today
+                          </Badge>
+                        ) : null}
                       </div>
-                      <p className="truncate text-[13px] text-muted-foreground transition-colors group-hover/timer:text-foreground">
+                      <p className="text-[13px] text-muted-foreground transition-colors group-hover/timer:text-foreground sm:truncate">
                         {limit.scope}
                         {!isReady ? (
                           <>
@@ -828,7 +903,7 @@ export function DashboardView() {
                     </div>
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
                     <AnimatePresence mode="wait" initial={false}>
                       {!isReady ? (
                         <motion.span
@@ -837,7 +912,7 @@ export function DashboardView() {
                           animate={{ opacity: 1, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.92 }}
                           transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
-                          className={`mr-1 text-[14px] font-semibold tabular-nums ${
+                          className={`mr-1 font-mono text-[14px] font-semibold tabular-nums whitespace-nowrap ${
                             soon ? "text-soon" : "text-foreground"
                           }`}
                         >
@@ -856,6 +931,7 @@ export function DashboardView() {
                               type="button"
                               size="xs"
                               variant="outline"
+                              className="h-10 px-3.5 text-[13px] sm:h-7 sm:px-2.5"
                               onClick={() => setStartTarget({ agent, limit })}
                             >
                               <AnimatedIcon kind="play" className="size-3" />
@@ -863,7 +939,7 @@ export function DashboardView() {
                             </Button>
                           </Tooltip>
                         </motion.div>
-                      ) : null}
+                      ) : <span />}
                     </AnimatePresence>
 
                     <div className="flex items-center gap-1 rounded-[10px] border border-border bg-secondary/40 p-0.5">
@@ -874,16 +950,17 @@ export function DashboardView() {
                           variant="ghost"
                           disabled={togglingLimitId === limit.id}
                           aria-label={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}
+                          className="size-10 sm:size-7"
                           onClick={() => handleToggleAlerts(agent, limit)}
                         >
                           {togglingLimitId === limit.id ? (
-                            <AnimatedIcon kind="loader" active className="size-3.5 text-primary" />
+                            <AnimatedIcon kind="loader" active className="size-4 text-primary sm:size-3.5" />
                           ) : limit.alertsEnabled ? (
-                            <AnimatedIcon kind="bell" className="size-3.5 text-primary" />
+                            <AnimatedIcon kind="bell" className="size-4 text-primary sm:size-3.5" />
                           ) : (
                             <AnimatedIcon
                               kind="bell-off"
-                              className="size-3.5 text-muted-foreground"
+                              className="size-4 text-muted-foreground sm:size-3.5"
                             />
                           )}
                         </Button>
@@ -893,9 +970,9 @@ export function DashboardView() {
                         <Link
                           href={`/agents/${agent.id}`}
                           aria-label={`Edit ${agent.name}`}
-                          className="inline-flex size-7 items-center justify-center rounded-[8px] text-secondary-foreground transition-colors hover:bg-secondary"
+                          className="inline-flex size-10 items-center justify-center rounded-[8px] text-secondary-foreground transition-colors hover:bg-secondary sm:size-7"
                         >
-                          <AnimatedIcon kind="edit" className="size-3.5" />
+                          <AnimatedIcon kind="edit" className="size-4 sm:size-3.5" />
                         </Link>
                       </Tooltip>
 
@@ -906,9 +983,9 @@ export function DashboardView() {
                           variant="ghost"
                           aria-label={`Delete ${agent.name}`}
                           onClick={() => setDeleteTarget(agent)}
-                          className="text-muted-foreground hover:text-destructive"
+                          className="size-10 text-muted-foreground hover:text-destructive sm:size-7"
                         >
-                          <AnimatedIcon kind="trash" className="size-3.5" />
+                          <AnimatedIcon kind="trash" className="size-4 sm:size-3.5" />
                         </Button>
                       </Tooltip>
                     </div>

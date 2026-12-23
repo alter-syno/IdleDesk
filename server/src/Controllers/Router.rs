@@ -54,6 +54,10 @@ pub fn build_router(state: AppState) -> Router {
             get(notification_controller::list_notifications),
         )
         .route(
+            "/notifications/read-all",
+            post(notification_controller::mark_all_read),
+        )
+        .route(
             "/notifications/{id}/read",
             post(notification_controller::mark_read),
         )

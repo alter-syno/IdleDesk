@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/Lib/Database/Prisma";
 import { recordTimerEvent } from "@/Lib/History/Events";
+import { sendLimitAlertEmail } from "@/Lib/Mail/Brevo";
 import {
   ANTIGRAVITY_PLANS,
   ANTIGRAVITY_PRESET_KEY,
@@ -31,6 +32,16 @@ interface UserMockStore {
   preferences: Preferences;
   widgets: Array<Widget & { tokenHash: string }>;
   recipient: UpdateRecipientInput | null;
+  deliveredEmailKeys: string[];
+}
+
+interface PendingEmailAlert {
+  deliveryKey: string;
+  agentName: string;
+  modelGroup: string;
+  windowLabel: string;
+  kind: "RESET" | "SOON" | "TODAY";
+  resetLocalTime: string;
 }
 
 function isMemoryOnlyMode(): boolean {
@@ -259,6 +270,7 @@ function createInitialStore(): UserMockStore {
     preferences,
     widgets: [],
     recipient: null,
+    deliveredEmailKeys: [],
   };
 }
 
@@ -290,6 +302,7 @@ async function loadUserStore(userId: string): Promise<UserMockStore> {
     preferences: parsed.preferences ?? base.preferences,
     widgets: Array.isArray(parsed.widgets) ? parsed.widgets : [],
     recipient: parsed.recipient ?? null,
+    deliveredEmailKeys: Array.isArray(parsed.deliveredEmailKeys) ? parsed.deliveredEmailKeys : [],
   };
 }
 
@@ -404,29 +417,50 @@ function pushUniqueNotification(
   return true;
 }
 
-function refreshLimits(userId: string, store: UserMockStore): boolean {
+function refreshLimits(userId: string, store: UserMockStore): {
+  changed: boolean;
+  pendingEmails: PendingEmailAlert[];
+} {
   const now = Date.now();
   const tz = store.preferences.timezone || "UTC";
   let changed = false;
+  const pendingEmails: PendingEmailAlert[] = [];
+
   for (const agent of store.agents) {
     for (const limit of agent.limits) {
       if (limit.nextResetAt) {
         const target = new Date(limit.nextResetAt).getTime();
         if (target <= now) {
-          if (limit.alertsEnabled && store.preferences.inAppEnabled) {
+          if (limit.alertsEnabled) {
+            if (store.preferences.inAppEnabled) {
+              if (
+                pushUniqueNotification(
+                  userId,
+                  store,
+                  agent,
+                  limit,
+                  "RESET",
+                  target,
+                  `${agent.name} ${limit.scope} ${labelForLimit(limit.type)} limit reset`,
+                  now
+                )
+              ) {
+                changed = true;
+              }
+            }
+            const emailKey = `email_${agent.id}_${limit.id}_RESET_${target}`;
             if (
-              pushUniqueNotification(
-                userId,
-                store,
-                agent,
-                limit,
-                "RESET",
-                target,
-                `${agent.name} ${labelForLimit(limit.type)} limit reset`,
-                now
-              )
+              store.preferences.emailEnabled &&
+              !store.deliveredEmailKeys.includes(emailKey)
             ) {
-              changed = true;
+              pendingEmails.push({
+                deliveryKey: emailKey,
+                agentName: agent.name,
+                modelGroup: limit.scope,
+                windowLabel: labelForLimit(limit.type),
+                kind: "RESET",
+                resetLocalTime: formatShortReset(limit.nextResetAt, tz),
+              });
             }
           }
           void recordTimerEvent({
@@ -461,54 +495,136 @@ function refreshLimits(userId: string, store: UserMockStore): boolean {
           continue;
         }
 
-        if (limit.alertsEnabled && store.preferences.inAppEnabled) {
+        if (limit.alertsEnabled) {
           const soonMins = store.preferences.soonMinutes[limit.type] ?? 30;
           if (soonMins > 0 && now >= target - soonMins * 60_000) {
+            if (store.preferences.inAppEnabled) {
+              if (
+                pushUniqueNotification(
+                  userId,
+                  store,
+                  agent,
+                  limit,
+                  "SOON",
+                  target,
+                  `${agent.name} ${limit.scope} ${labelForLimit(limit.type)} limit resets soon (${formatShortReset(
+                    limit.nextResetAt,
+                    tz
+                  )})`,
+                  now
+                )
+              ) {
+                changed = true;
+              }
+            }
+            const soonEmailKey = `email_${agent.id}_${limit.id}_SOON_${target}`;
             if (
-              pushUniqueNotification(
-                userId,
-                store,
-                agent,
-                limit,
-                "SOON",
-                target,
-                `${agent.name} ${labelForLimit(limit.type)} limit resets soon (${formatShortReset(
-                  limit.nextResetAt,
-                  tz
-                )})`,
-                now
-              )
+              store.preferences.emailEnabled &&
+              !store.deliveredEmailKeys.includes(soonEmailKey)
             ) {
-              changed = true;
+              pendingEmails.push({
+                deliveryKey: soonEmailKey,
+                agentName: agent.name,
+                modelGroup: limit.scope,
+                windowLabel: labelForLimit(limit.type),
+                kind: "SOON",
+                resetLocalTime: formatShortReset(limit.nextResetAt, tz),
+              });
             }
           }
           if (
             (limit.type === "WEEKLY" || limit.type === "MONTHLY") &&
             isSameLocalDay(new Date(now), new Date(target), tz)
           ) {
+            if (store.preferences.inAppEnabled) {
+              if (
+                pushUniqueNotification(
+                  userId,
+                  store,
+                  agent,
+                  limit,
+                  "TODAY",
+                  target,
+                  `${agent.name} ${limit.scope} ${labelForLimit(limit.type)} limit resets today (${formatShortReset(
+                    limit.nextResetAt,
+                    tz
+                  )})`,
+                  now
+                )
+              ) {
+                changed = true;
+              }
+            }
+            const todayEmailKey = `email_${agent.id}_${limit.id}_TODAY_${target}`;
             if (
-              pushUniqueNotification(
-                userId,
-                store,
-                agent,
-                limit,
-                "TODAY",
-                target,
-                `${agent.name} ${labelForLimit(limit.type)} limit resets today (${formatShortReset(
-                  limit.nextResetAt,
-                  tz
-                )})`,
-                now
-              )
+              store.preferences.emailEnabled &&
+              !store.deliveredEmailKeys.includes(todayEmailKey)
             ) {
-              changed = true;
+              pendingEmails.push({
+                deliveryKey: todayEmailKey,
+                agentName: agent.name,
+                modelGroup: limit.scope,
+                windowLabel: labelForLimit(limit.type),
+                kind: "TODAY",
+                resetLocalTime: formatShortReset(limit.nextResetAt, tz),
+              });
             }
           }
         }
       }
     }
   }
-  return changed;
+  return { changed, pendingEmails };
+}
+
+async function dispatchPendingEmails(
+  userId: string,
+  store: UserMockStore,
+  pending: PendingEmailAlert[]
+): Promise<boolean> {
+  if (pending.length === 0 || isMemoryOnlyMode()) {
+    return false;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, name: true, username: true },
+  });
+  const toEmail = user?.email || store.recipient?.email;
+  const toName = user?.name || user?.username || store.recipient?.displayName || "IdleDesk user";
+  if (!toEmail) {
+    console.warn("[alert-email] skipped: no email address for user", { userId });
+    return false;
+  }
+
+  let updated = false;
+  for (const item of pending) {
+    try {
+      const result = await sendLimitAlertEmail({
+        toEmail,
+        toName,
+        agentName: item.agentName,
+        modelGroup: item.modelGroup,
+        windowLabel: item.windowLabel,
+        kind: item.kind,
+        resetLocalTime: item.resetLocalTime,
+      });
+      if (!result.skipped) {
+        store.deliveredEmailKeys.push(item.deliveryKey);
+        if (store.deliveredEmailKeys.length > 500) {
+          store.deliveredEmailKeys = store.deliveredEmailKeys.slice(-500);
+        }
+        updated = true;
+      }
+    } catch (error) {
+      console.error("[alert-email] send failed; will retry on next check", {
+        userId,
+        deliveryKey: item.deliveryKey,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return updated;
 }
 
 export class MockAgentApi implements AgentApi {
@@ -521,7 +637,9 @@ export class MockAgentApi implements AgentApi {
   async listAgents(userId: string): Promise<Agent[]> {
     return withUserLock(userId, async () => {
       const store = await loadUserStore(userId);
-      if (refreshLimits(userId, store)) {
+      const { changed, pendingEmails } = refreshLimits(userId, store);
+      const emailsSent = await dispatchPendingEmails(userId, store, pendingEmails);
+      if (changed || emailsSent) {
         await persistUserStore(userId, store);
       }
       return structuredClone(store.agents);
@@ -674,7 +792,9 @@ export class MockAgentApi implements AgentApi {
   async listNotifications(userId: string, cursor?: string): Promise<NotificationsPage> {
     return withUserLock(userId, async () => {
       const store = await loadUserStore(userId);
-      if (refreshLimits(userId, store)) {
+      const { changed, pendingEmails } = refreshLimits(userId, store);
+      const emailsSent = await dispatchPendingEmails(userId, store, pendingEmails);
+      if (changed || emailsSent) {
         await persistUserStore(userId, store);
       }
       const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
@@ -690,13 +810,32 @@ export class MockAgentApi implements AgentApi {
   }
 
   async markNotificationRead(userId: string, notificationId: string): Promise<void> {
-    const store = await loadUserStore(userId);
-    const notif = store.notifications.find((item) => item.id === notificationId);
-    if (!notif) {
-      throw new AgentApiError(404, "NOT_FOUND", "Notification not found");
-    }
-    notif.readAt = notif.readAt ?? new Date().toISOString();
-    await persistUserStore(userId, store);
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      const notif = store.notifications.find((item) => item.id === notificationId);
+      if (!notif) {
+        throw new AgentApiError(404, "NOT_FOUND", "Notification not found");
+      }
+      notif.readAt = notif.readAt ?? new Date().toISOString();
+      await persistUserStore(userId, store);
+    });
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    return withUserLock(userId, async () => {
+      const store = await loadUserStore(userId);
+      const nowIso = new Date().toISOString();
+      let changed = false;
+      for (const notif of store.notifications) {
+        if (!notif.readAt) {
+          notif.readAt = nowIso;
+          changed = true;
+        }
+      }
+      if (changed) {
+        await persistUserStore(userId, store);
+      }
+    });
   }
 
   async clearNotifications(userId: string): Promise<void> {

@@ -75,6 +75,11 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
   const [profileStatus, setProfileStatus] = useState<ActionStatus>("idle");
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsStatus, setPrefsStatus] = useState<ActionStatus>("idle");
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
@@ -115,6 +120,35 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
       active = false;
     };
   }, []);
+
+  async function handleSendTestEmail() {
+    if (testingEmail) return;
+    setTestingEmail(true);
+    setTestEmailResult(null);
+    try {
+      const res = await apiFetch("/api/settings/test-email", { method: "POST" });
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; toEmail?: string; status?: number; messageId?: string | null; error?: { message?: string } }
+        | null;
+      if (!res.ok) {
+        const msg = data?.error?.message ?? `Email test failed (${res.status})`;
+        setTestEmailResult({ ok: false, message: msg });
+        toast.error(msg);
+        return;
+      }
+      const msg = `Sent to ${data?.toEmail ?? profile.email} (HTTP ${data?.status ?? 201}${
+        data?.messageId ? `, ID ${data.messageId}` : ""
+      })`;
+      setTestEmailResult({ ok: true, message: msg });
+      toast.success("Test email sent via Brevo");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not send test email";
+      setTestEmailResult({ ok: false, message: msg });
+      toast.error(msg);
+    } finally {
+      setTestingEmail(false);
+    }
+  }
 
   function handleSaveProfile(event: React.FormEvent) {
     event.preventDefault();
@@ -382,15 +416,38 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
           />
         </div>
 
-        <div className="flex items-center justify-between py-1">
-          <div>
-            <p className="text-sm font-medium">Email notifications</p>
-            <p className="text-xs text-muted-foreground">Send reset reminders by email</p>
+        <div className="space-y-2 py-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium">Email notifications</p>
+              <p className="text-xs text-muted-foreground">Send reset reminders by email</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={testingEmail}
+                onClick={handleSendTestEmail}
+              >
+                {testingEmail ? "Sending..." : "Send test email"}
+              </Button>
+              <Switch
+                checked={prefs.emailEnabled}
+                onCheckedChange={(checked) => setPrefs((prev) => ({ ...prev, emailEnabled: checked }))}
+              />
+            </div>
           </div>
-          <Switch
-            checked={prefs.emailEnabled}
-            onCheckedChange={(checked) => setPrefs((prev) => ({ ...prev, emailEnabled: checked }))}
-          />
+          {testEmailResult ? (
+            <p
+              className={`text-xs ${
+                testEmailResult.ok ? "text-ready" : "text-destructive"
+              }`}
+              role="status"
+            >
+              {testEmailResult.message}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-2 pt-1">

@@ -320,7 +320,7 @@ export function ResetRail({
                       <Badge variant="ready">Ready</Badge>
                     ) : (
                       <span
-                        className={`shrink-0 text-[13px] font-semibold tabular-nums ${textClass}`}
+                        className={`shrink-0 font-mono text-[13px] font-semibold tabular-nums whitespace-nowrap ${textClass}`}
                       >
                         <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
                       </span>

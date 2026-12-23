@@ -76,6 +76,18 @@
   --sidebar-accent-foreground: #101114;
   --sidebar-border: #e5e7eb;
   --sidebar-ring: #2452f5;
+  --mobile-page-pad: 16px;
+  --mobile-card-pad: 16px;
+  --mobile-card-radius: 16px;
+  --mobile-gap: 12px;
+  --mobile-title: 22px;
+  --mobile-body: 14px;
+  --mobile-label: 12px;
+  --mobile-countdown: 32px;
+  --mobile-stat: 24px;
+  --mobile-chip-h: 24px;
+  --mobile-btn-h: 40px;
+  --mobile-touch: 40px;
 }
 
 .dark {

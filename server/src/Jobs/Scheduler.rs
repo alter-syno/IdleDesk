@@ -109,13 +109,15 @@ impl SchedulerService {
                                 let local_str = format_local_time(Some(reset_at), tz);
                                 if prefs.in_app_enabled {
                                     self.insert_notification(
+                                        &key,
                                         &user_id,
                                         &agent.id,
                                         &limit.id,
                                         limit.limit_type,
                                         Kind::Reset,
                                         format!(
-                                            "{agent_name} {} limit reset",
+                                            "{agent_name} {} {} limit reset",
+                                            limit.scope,
                                             limit.limit_type.label()
                                         ),
                                         now,
@@ -162,13 +164,15 @@ impl SchedulerService {
                             let local_str = format_local_time(Some(reset_at), tz);
                             if prefs.in_app_enabled {
                                 self.insert_notification(
+                                    &key,
                                     &user_id,
                                     &agent.id,
                                     &limit.id,
                                     limit.limit_type,
                                     Kind::Soon,
                                     format!(
-                                        "{agent_name} {} limit resets soon ({local_str})",
+                                        "{agent_name} {} {} limit resets soon ({local_str})",
+                                        limit.scope,
                                         limit.limit_type.label()
                                     ),
                                     now,
@@ -206,13 +210,15 @@ impl SchedulerService {
                                 let local_str = format_local_time(Some(reset_at), tz);
                                 if prefs.in_app_enabled {
                                     self.insert_notification(
+                                        &key,
                                         &user_id,
                                         &agent.id,
                                         &limit.id,
                                         limit.limit_type,
                                         Kind::Today,
                                         format!(
-                                            "{agent_name} {} limit resets today ({local_str})",
+                                            "{agent_name} {} {} limit resets today ({local_str})",
+                                            limit.scope,
                                             limit.limit_type.label()
                                         ),
                                         now,
@@ -279,6 +285,7 @@ impl SchedulerService {
     #[allow(clippy::too_many_arguments)]
     async fn insert_notification(
         &self,
+        dedup_key: &str,
         user_id: &str,
         agent_id: &str,
         limit_id: &str,
@@ -288,7 +295,7 @@ impl SchedulerService {
         now: DateTime<Utc>,
     ) -> Result<(), AppError> {
         let doc = NotificationDoc {
-            id: ObjectId::new().to_hex(),
+            id: dedup_key.to_string(),
             user_id: user_id.to_string(),
             agent_id: agent_id.to_string(),
             limit_id: limit_id.to_string(),

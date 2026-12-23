@@ -266,6 +266,18 @@ impl NotificationRepository for MockNotificationRepo {
         Ok(false)
     }
 
+    async fn mark_all_read(&self, user_id: &str, read_at: DateTime<Utc>) -> Result<u64, AppError> {
+        let mut docs = self.docs.lock().await;
+        let mut count = 0;
+        for doc in docs.iter_mut() {
+            if doc.user_id == user_id && doc.read_at.is_none() {
+                doc.read_at = Some(read_at);
+                count += 1;
+            }
+        }
+        Ok(count)
+    }
+
     async fn delete_all_by_user(&self, user_id: &str) -> Result<(), AppError> {
         self.docs.lock().await.retain(|d| d.user_id != user_id);
         Ok(())

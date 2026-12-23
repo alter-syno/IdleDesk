@@ -10,7 +10,12 @@ import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import type { DialAgentRing } from "@/Components/Shell/ResetDialCanvas";
 import { Button } from "@/Components/Ui/Button";
-import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
+import {
+  formatCountdown,
+  formatLimitTypeLabel,
+  formatLocalDateTime,
+  formatSecondsCountdown,
+} from "@/Lib/Limits/Format";
 import { cn } from "@/Lib/Utils";
 import type { Agent, Limit } from "@/Types/Contract";
 
@@ -65,13 +70,7 @@ const DEMO_AGENTS: DemoAgent[] = [
 
 function formatDuration(seconds: number): string {
   if (seconds <= 0) return "Ready now";
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  if (d > 0) return `${d}d ${h}h ${m}m`;
-  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
-  return `${m}m ${String(s).padStart(2, "0")}s`;
+  return formatSecondsCountdown(seconds);
 }
 
 class DialErrorBoundary extends Component<

@@ -11,24 +11,41 @@ export function formatLimitTypeLabel(type: LimitType): string {
   }
 }
 
-export function formatCountdown(targetIso: string | null, nowMs: number): string {
-  if (!targetIso) return "Ready";
-  const diffMs = new Date(targetIso).getTime() - nowMs;
-  if (diffMs <= 0) return "Ready";
-
-  const totalSeconds = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
+export function formatSecondsCountdown(totalSecondsInput: number): string {
+  if (totalSecondsInput <= 0) return "Ready";
+  const totalSeconds = Math.floor(totalSecondsInput);
+  const months = Math.floor(totalSeconds / (30 * 86400));
+  const days = Math.floor((totalSeconds % (30 * 86400)) / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
+  if (months > 0) {
+    return `${months}mo ${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(
+      2,
+      "0"
+    )}m ${String(seconds).padStart(2, "0")}s`;
+  }
   if (days > 0) {
-    return `${days}d ${hours}h ${minutes}m`;
+    return `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(
+      2,
+      "0"
+    )}m ${String(seconds).padStart(2, "0")}s`;
   }
   if (hours > 0) {
     return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
   }
-  return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+  if (minutes > 0) {
+    return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+  }
+  return `${seconds}s`;
+}
+
+export function formatCountdown(targetIso: string | null, nowMs: number): string {
+  if (!targetIso) return "Ready";
+  const diffMs = new Date(targetIso).getTime() - nowMs;
+  if (diffMs <= 0) return "Ready";
+  return formatSecondsCountdown(Math.floor(diffMs / 1000));
 }
 
 export function isTodayInTimezone(

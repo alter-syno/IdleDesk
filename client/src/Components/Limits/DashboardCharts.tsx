@@ -202,8 +202,8 @@ export function DashboardCharts({
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-[20px] border border-border bg-card p-4 space-y-3">
+      <div className="grid gap-[var(--mobile-gap)] sm:gap-4 lg:grid-cols-2">
+        <section className="overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Limits hit per day</h3>
             <Tooltip
@@ -227,6 +227,8 @@ export function DashboardCharts({
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} />
                     <RechartsTooltip
+                      cursor={{ fill: "currentColor", fillOpacity: 0.06 }}
+                      wrapperStyle={{ zIndex: 20, maxWidth: "calc(100% - 16px)", pointerEvents: "none" }}
                       contentStyle={{
                         borderRadius: "12px",
                         border: "1px solid var(--border)",
@@ -332,7 +334,7 @@ export function DashboardCharts({
           )}
         </section>
 
-        <section className="rounded-[20px] border border-border bg-card p-4 space-y-3">
+        <section className="overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Time locked out by group</h3>
             <Tooltip content="Total minutes each agent and model group spent cooling down, with overlapping lockouts merged.">
@@ -366,6 +368,8 @@ export function DashboardCharts({
                       tickLine={false}
                     />
                     <RechartsTooltip
+                      cursor={{ fill: "currentColor", fillOpacity: 0.06 }}
+                      wrapperStyle={{ zIndex: 20, maxWidth: "calc(100% - 16px)", pointerEvents: "none" }}
                       formatter={(value) => formatLockoutHours(Number(value ?? 0))}
                       contentStyle={{
                         borderRadius: "12px",
@@ -395,7 +399,7 @@ export function DashboardCharts({
           )}
         </section>
 
-        <section className="rounded-[20px] border border-border bg-card p-4 space-y-3">
+        <section className="overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Upcoming resets (next 7 days)</h3>
             <Tooltip content="Number of currently cooling timers scheduled to reset on each of the next 7 local days.">
@@ -419,6 +423,8 @@ export function DashboardCharts({
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} tickLine={false} />
                     <RechartsTooltip
+                      cursor={{ fill: "currentColor", fillOpacity: 0.06 }}
+                      wrapperStyle={{ zIndex: 20, maxWidth: "calc(100% - 16px)", pointerEvents: "none" }}
                       contentStyle={{
                         borderRadius: "12px",
                         border: "1px solid var(--border)",
@@ -448,7 +454,7 @@ export function DashboardCharts({
         </section>
       </div>
 
-      <section className="rounded-[20px] border border-border bg-card overflow-hidden">
+      <section className="rounded-[var(--mobile-card-radius)] border border-border bg-card overflow-hidden sm:rounded-[20px]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <h3 className="text-[14px] font-semibold">Recent activity & alerts</h3>
@@ -456,7 +462,7 @@ export function DashboardCharts({
               <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
             </Tooltip>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
               aria-label="Filter by event type"
               value={eventFilter}

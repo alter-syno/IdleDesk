@@ -96,20 +96,30 @@ impl Mailer for BrevoMailer {
                 .await;
 
             match res {
-                Ok(resp) if resp.status().is_success() => return Ok(()),
+                Ok(resp) if resp.status().is_success() => {
+                    let status = resp.status();
+                    let body = resp.text().await.unwrap_or_default();
+                    tracing::info!("brevo email accepted status={} body={}", status, body);
+                    return Ok(());
+                }
                 Ok(resp) if resp.status().is_client_error() && resp.status().as_u16() != 429 => {
-                    tracing::warn!("brevo rejected email with status {}", resp.status());
+                    let status = resp.status();
+                    let body = resp.text().await.unwrap_or_default();
+                    tracing::warn!("brevo rejected email status={} body={}", status, body);
                     return Err(AppError::Internal);
                 }
                 Ok(resp) => {
+                    let status = resp.status();
+                    let body = resp.text().await.unwrap_or_default();
                     tracing::warn!(
-                        "brevo transient error status {} on attempt {}",
-                        resp.status(),
-                        attempt + 1
+                        "brevo transient error status={} attempt={} body={}",
+                        status,
+                        attempt + 1,
+                        body
                     );
                 }
-                Err(_) => {
-                    tracing::warn!("brevo request failed on attempt {}", attempt + 1);
+                Err(err) => {
+                    tracing::warn!("brevo request failed on attempt {}: {}", attempt + 1, err);
                 }
             }
 

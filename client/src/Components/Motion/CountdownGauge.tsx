@@ -11,6 +11,7 @@ interface CountdownGaugeProps {
   isReady?: boolean;
   size?: "sm" | "hero";
   className?: string;
+  mobileCenter?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -20,6 +21,7 @@ export function CountdownGauge({
   isReady = false,
   size = "hero",
   className,
+  mobileCenter,
   children,
 }: CountdownGaugeProps) {
   const reduced = Boolean(useReducedMotion());
@@ -95,8 +97,8 @@ export function CountdownGauge({
   const needleAngle = clamped * 360;
 
   return (
-    <div className={cn("relative inline-flex items-center gap-4", className)}>
-      <div className="relative flex size-24 shrink-0 items-center justify-center sm:size-28">
+    <div className={cn("relative flex flex-col items-center gap-3 sm:inline-flex sm:flex-row sm:items-center sm:gap-4", className)}>
+      <div className="relative flex size-[200px] shrink-0 items-center justify-center sm:size-28">
         <svg viewBox="0 0 148 148" className="size-full" aria-hidden="true">
           {Array.from({ length: 24 }, (_, idx) => {
             const angle = (idx / 24) * 360;
@@ -139,7 +141,7 @@ export function CountdownGauge({
             transition={reduced ? { duration: 0 } : { duration: 0.38, ease: MOTION_EASE.out }}
           />
           <motion.g
-            style={{ transformOrigin: "74px 74px" }}
+            style={{ transformBox: "view-box", transformOrigin: "74px 74px" }}
             animate={{ rotate: needleAngle }}
             transition={reduced ? { duration: 0 } : { duration: 0.38, ease: MOTION_EASE.out }}
           >
@@ -147,7 +149,7 @@ export function CountdownGauge({
               x1="74"
               y1="74"
               x2="74"
-              y2="18"
+              y2="22"
               stroke={strokeColor}
               strokeWidth={2}
               strokeLinecap="round"
@@ -155,6 +157,11 @@ export function CountdownGauge({
             <circle cx="74" cy="74" r="3.5" fill={strokeColor} />
           </motion.g>
         </svg>
+        {mobileCenter ? (
+          <div className="pointer-events-none absolute inset-5 flex flex-col items-center justify-center rounded-full bg-card/85 px-2 text-center sm:hidden">
+            {mobileCenter}
+          </div>
+        ) : null}
         {pulseZero ? (
           <motion.span
             initial={{ opacity: 0.7, scale: 0.9 }}
@@ -164,7 +171,7 @@ export function CountdownGauge({
           />
         ) : null}
       </div>
-      {children ? <div className="min-w-0">{children}</div> : null}
+      {children ? <div className={cn("min-w-0", mobileCenter ? "hidden sm:block" : "")}>{children}</div> : null}
     </div>
   );
 }

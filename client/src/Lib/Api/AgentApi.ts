@@ -48,6 +48,7 @@ export interface AgentApi {
   ): Promise<Agent>;
   listNotifications(userId: string, cursor?: string): Promise<NotificationsPage>;
   markNotificationRead(userId: string, notificationId: string): Promise<void>;
+  markAllNotificationsRead(userId: string): Promise<void>;
   clearNotifications(userId: string): Promise<void>;
   getPreferences(userId: string): Promise<Preferences>;
   updatePreferences(userId: string, input: Preferences): Promise<Preferences>;

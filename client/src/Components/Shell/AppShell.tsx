@@ -149,12 +149,19 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
       setHasMoreNotifs(false);
       setUnreadCount(0);
     };
+    const onReadAll = () => {
+      const nowIso = new Date().toISOString();
+      setNotifItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
+      setUnreadCount(0);
+    };
     window.addEventListener("idledesk:notifications-cleared", onCleared);
+    window.addEventListener("idledesk:notifications-read-all", onReadAll);
     window.addEventListener("idledesk:notifications-updated", pollNotifications);
     return () => {
       active = false;
       clearInterval(interval);
       window.removeEventListener("idledesk:notifications-cleared", onCleared);
+      window.removeEventListener("idledesk:notifications-read-all", onReadAll);
       window.removeEventListener("idledesk:notifications-updated", pollNotifications);
     };
   }, []);
@@ -176,6 +183,24 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [notifOpen]);
+
+  async function handleMarkAllRead() {
+    const nowIso = new Date().toISOString();
+    setNotifItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
+    setUnreadCount(0);
+    window.dispatchEvent(new CustomEvent("idledesk:notifications-read-all"));
+    try {
+      await apiFetch("/api/notifications/read-all", { method: "POST" });
+    } catch {}
+  }
+
+  function handleBellToggle() {
+    const opening = !notifOpen;
+    setNotifOpen(opening);
+    if (opening && unreadCount > 0) {
+      void handleMarkAllRead();
+    }
+  }
 
   async function handleNotifItemClick(item: Notification) {
     setNotifOpen(false);
@@ -457,7 +482,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                   aria-label="Notifications"
                   aria-expanded={notifOpen}
                   aria-haspopup="menu"
-                  onClick={() => setNotifOpen((prev) => !prev)}
+                  onClick={handleBellToggle}
                   className="relative inline-flex size-8 items-center justify-center rounded-[12px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <AnimatedIcon kind="bell" active={unreadCount > 0} className="size-4" />
@@ -505,7 +530,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                             onClick={() => handleNotifItemClick(item)}
                             className={cn(
                               "flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-secondary/70",
-                              !item.readAt ? "bg-accent/35" : ""
+                              item.readAt ? "opacity-75" : "bg-accent/35"
                             )}
                           >
                             <span
@@ -515,7 +540,14 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                               )}
                             />
                             <div className="min-w-0 flex-1">
-                              <p className="line-clamp-2 text-[13px] text-foreground">
+                              <p
+                                className={cn(
+                                  "line-clamp-2 text-[13px]",
+                                  item.readAt
+                                    ? "font-normal text-muted-foreground"
+                                    : "font-medium text-foreground"
+                                )}
+                              >
                                 {item.message}
                               </p>
                               <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -553,7 +585,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-5xl flex-1 overflow-x-hidden p-[var(--mobile-page-pad)] sm:px-6 sm:py-6">
           <PageReveal routeKey={pathname}>{children}</PageReveal>
         </main>
       </div>

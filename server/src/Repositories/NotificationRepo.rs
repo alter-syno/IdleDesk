@@ -22,6 +22,7 @@ pub trait NotificationRepository: Send + Sync {
         id: &str,
         read_at: DateTime<Utc>,
     ) -> Result<bool, AppError>;
+    async fn mark_all_read(&self, user_id: &str, read_at: DateTime<Utc>) -> Result<u64, AppError>;
     async fn delete_all_by_user(&self, user_id: &str) -> Result<(), AppError>;
 }
 
@@ -96,8 +97,10 @@ impl NotificationRepository for MongoNotificationRepository {
     }
 
     async fn insert(&self, doc: &NotificationDoc) -> Result<(), AppError> {
-        self.col
-            .insert_one(doc)
+        let _ = self
+            .col
+            .update_one(doc! { "_id": &doc.id }, doc! { "$setOnInsert": mongodb::bson::to_bson(doc).map_err(|_| AppError::Internal)? })
+            .upsert(true)
             .await
             .map_err(|_| AppError::Internal)?;
         Ok(())
@@ -118,6 +121,18 @@ impl NotificationRepository for MongoNotificationRepository {
             .await
             .map_err(|_| AppError::Internal)?;
         Ok(res.matched_count > 0)
+    }
+
+    async fn mark_all_read(&self, user_id: &str, read_at: DateTime<Utc>) -> Result<u64, AppError> {
+        let res = self
+            .col
+            .update_many(
+                doc! { "userId": user_id, "readAt": null },
+                doc! { "$set": { "readAt": mongodb::bson::DateTime::from_chrono(read_at) } },
+            )
+            .await
+            .map_err(|_| AppError::Internal)?;
+        Ok(res.modified_count)
     }
 
     async fn delete_all_by_user(&self, user_id: &str) -> Result<(), AppError> {

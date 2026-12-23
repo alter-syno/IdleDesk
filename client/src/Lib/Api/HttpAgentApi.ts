@@ -194,6 +194,10 @@ export class HttpAgentApi implements AgentApi {
     );
   }
 
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    await this.request<void>("POST", "/v1/notifications/read-all", { userId });
+  }
+
   async clearNotifications(userId: string): Promise<void> {
     await this.request<void>("DELETE", "/v1/notifications", { userId });
   }
