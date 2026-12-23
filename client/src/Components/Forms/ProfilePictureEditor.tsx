@@ -12,6 +12,7 @@ interface ProfilePictureEditorProps {
   value: string;
   onChange: (nextUrl: string) => void;
   cloudinaryEnabled: boolean;
+  googleImage?: string | null;
 }
 
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -22,6 +23,7 @@ export function ProfilePictureEditor({
   value,
   onChange,
   cloudinaryEnabled,
+  googleImage,
 }: ProfilePictureEditorProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -172,13 +174,26 @@ export function ProfilePictureEditor({
           ) : null}
 
           {value ? (
-            <Tooltip content="Remove picture and show your initials instead">
+            <Tooltip
+              content={
+                googleImage && value !== googleImage
+                  ? "Remove current photo and restore your Google profile picture"
+                  : "Remove picture and show your initials instead"
+              }
+            >
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 disabled={uploading}
-                onClick={() => onChange("")}
+                onClick={() => {
+                  if (googleImage && value !== googleImage) {
+                    onChange(googleImage);
+                    toast.info("Restored your Google profile picture");
+                  } else {
+                    onChange("");
+                  }
+                }}
               >
                 <Trash2 className="size-3.5" />
                 Remove

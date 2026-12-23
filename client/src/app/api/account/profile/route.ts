@@ -10,22 +10,63 @@ import {
 } from "@/Lib/Security/RouteGuard";
 import { createAvatarImageSchema, updateProfileSchema } from "@/Lib/Security/Validation";
 
+async function extractGooglePicture(userId: string): Promise<string | null> {
+  const googleAccount = await prisma.account.findFirst({
+    where: { userId, provider: "google" },
+    select: { id_token: true, access_token: true },
+  });
+  if (!googleAccount) return null;
+
+  if (googleAccount.id_token) {
+    try {
+      const parts = googleAccount.id_token.split(".");
+      if (parts.length >= 2 && parts[1]) {
+        const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as {
+          picture?: unknown;
+        };
+        if (typeof payload.picture === "string" && payload.picture.startsWith("https://")) {
+          return payload.picture;
+        }
+      }
+    } catch {}
+  }
+
+  if (googleAccount.access_token) {
+    try {
+      const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${googleAccount.access_token}` },
+      });
+      if (res.ok) {
+        const info = (await res.json()) as { picture?: unknown };
+        if (typeof info.picture === "string" && info.picture.startsWith("https://")) {
+          return info.picture;
+        }
+      }
+    } catch {}
+  }
+
+  return null;
+}
+
 export async function GET() {
   const user = await getSessionUser();
   if (!user) {
     return errorJson(401, "UNAUTHORIZED", "Authentication required");
   }
-  const dbUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: {
-      id: true,
-      email: true,
-      username: true,
-      name: true,
-      image: true,
-      passwordHash: true,
-    },
-  });
+  const [dbUser, googleImage] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        name: true,
+        image: true,
+        passwordHash: true,
+      },
+    }),
+    extractGooglePicture(user.id),
+  ]);
   if (!dbUser) {
     return errorJson(404, "NOT_FOUND", "User not found");
   }
@@ -36,6 +77,7 @@ export async function GET() {
     name: dbUser.name ?? dbUser.username,
     image: dbUser.image ?? user.image,
     hasPassword: Boolean(dbUser.passwordHash),
+    googleImage,
   });
 }
 

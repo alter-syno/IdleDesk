@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/Components/Dialogs/CompleteProfileModal";
@@ -75,6 +75,26 @@ const NAV_ITEMS: Array<{
 export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { data: sessionData } = useSession();
+  const [liveProfile, setLiveProfile] = useState<{
+    name?: string;
+    username?: string;
+    image?: string;
+  } | null>(null);
+  const displayUser = {
+    ...user,
+    name: liveProfile?.name ?? sessionData?.user?.name ?? user.name,
+    username:
+      liveProfile?.username ??
+      (sessionData?.user as { username?: string } | undefined)?.username ??
+      user.username,
+    image:
+      liveProfile?.image !== undefined
+        ? liveProfile.image
+        : sessionData?.user?.image !== undefined
+          ? (sessionData.user.image ?? "")
+          : user.image,
+  };
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -154,15 +174,24 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
       setNotifItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? nowIso })));
       setUnreadCount(0);
     };
+    const onProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ name?: string; username?: string; image?: string }>)
+        .detail;
+      if (detail) {
+        setLiveProfile(detail);
+      }
+    };
     window.addEventListener("idledesk:notifications-cleared", onCleared);
     window.addEventListener("idledesk:notifications-read-all", onReadAll);
     window.addEventListener("idledesk:notifications-updated", pollNotifications);
+    window.addEventListener("idledesk:profile-updated", onProfileUpdated);
     return () => {
       active = false;
       clearInterval(interval);
       window.removeEventListener("idledesk:notifications-cleared", onCleared);
       window.removeEventListener("idledesk:notifications-read-all", onReadAll);
       window.removeEventListener("idledesk:notifications-updated", pollNotifications);
+      window.removeEventListener("idledesk:profile-updated", onProfileUpdated);
     };
   }, []);
 
@@ -348,7 +377,9 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
 
         <div className="space-y-1.5 border-t border-sidebar-border pt-2.5">
           <Tooltip
-            content={isCollapsed ? `${user.name} (${user.email})` : "Open profile settings"}
+            content={
+              isCollapsed ? `${displayUser.name} (${displayUser.email})` : "Open profile settings"
+            }
             side="right"
             className="w-full"
           >
@@ -360,11 +391,13 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 isCollapsed ? "justify-center px-1" : "gap-2.5 px-2"
               )}
             >
-              <UserAvatar name={user.name} image={user.image} size="md" />
+              <UserAvatar name={displayUser.name} image={displayUser.image} size="md" />
               {!isCollapsed ? (
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium text-foreground">{user.name}</p>
-                  <p className="truncate text-[13px] text-muted-foreground">{user.email}</p>
+                  <p className="truncate text-[14px] font-medium text-foreground">
+                    {displayUser.name}
+                  </p>
+                  <p className="truncate text-[13px] text-muted-foreground">{displayUser.email}</p>
                 </div>
               ) : null}
             </Link>
@@ -579,7 +612,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                 aria-label="Profile settings"
                 className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <UserAvatar name={user.name} image={user.image} size="sm" />
+                <UserAvatar name={displayUser.name} image={displayUser.image} size="sm" />
               </Link>
             </Tooltip>
           </div>

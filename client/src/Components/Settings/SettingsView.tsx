@@ -51,6 +51,7 @@ interface ProfileState {
   name: string;
   image: string;
   hasPassword: boolean;
+  googleImage?: string | null;
 }
 
 export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean }) {
@@ -175,6 +176,15 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
         throw new Error(err?.error?.message ?? "Failed to update profile");
       }
       await update();
+      window.dispatchEvent(
+        new CustomEvent("idledesk:profile-updated", {
+          detail: {
+            name: profile.name,
+            username: profile.username,
+            image: profile.image,
+          },
+        })
+      );
       setProfileStatus("success");
       setPendingUpdate(null);
       toast.success("Profile updated");
@@ -340,12 +350,35 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
           <ProfilePictureEditor
             name={profile.name || profile.username}
             value={profile.image}
-            onChange={(image) => setProfile((prev) => ({ ...prev, image }))}
+            googleImage={profile.googleImage}
+            onChange={(image) => {
+              setProfile((prev) => ({ ...prev, image }));
+              window.dispatchEvent(
+                new CustomEvent("idledesk:profile-updated", {
+                  detail: {
+                    name: profile.name,
+                    username: profile.username,
+                    image,
+                  },
+                })
+              );
+            }}
             cloudinaryEnabled={cloudinaryEnabled}
           />
           <AvatarPicker
             value={profile.image}
-            onChange={(image) => setProfile((prev) => ({ ...prev, image }))}
+            onChange={(image) => {
+              setProfile((prev) => ({ ...prev, image }));
+              window.dispatchEvent(
+                new CustomEvent("idledesk:profile-updated", {
+                  detail: {
+                    name: profile.name,
+                    username: profile.username,
+                    image,
+                  },
+                })
+              );
+            }}
             cloudinaryEnabled={false}
           />
         </div>
