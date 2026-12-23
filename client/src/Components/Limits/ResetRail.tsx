@@ -8,7 +8,11 @@ import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import { Badge } from "@/Components/Ui/Badge";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/Lib/Motion";
-import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
+import {
+  formatCountdownNoSeconds,
+  formatLimitTypeLabel,
+  formatLocalDateTime,
+} from "@/Lib/Limits/Format";
 import type { Agent, Limit, LimitType, Preferences } from "@/Types/Contract";
 
 export interface RailTarget {
@@ -268,7 +272,9 @@ export function ResetRail({
                                   </span>
                                 </span>
                                 <span className="shrink-0 font-semibold tabular-nums">
-                                  <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
+                                  <RollingNumber
+                                    text={formatCountdownNoSeconds(limit.nextResetAt, nowMs)}
+                                  />
                                 </span>
                               </motion.button>
                             </Tooltip>
@@ -282,53 +288,91 @@ export function ResetRail({
             </div>
           </div>
 
-          <div className="space-y-2 md:hidden">
-            {lanes.map(({ agent, limits }) =>
-              limits.map((limit) => {
-                const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
-                const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-                const { textClass } = !isReady
-                  ? getUrgencyTone(Math.min(resetMs, windowEndMs) - nowMs)
-                  : { textClass: "text-ready" };
+          <div
+            className="relative overflow-hidden md:hidden"
+            style={{
+              maskImage:
+                "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)",
+              WebkitMaskImage:
+                "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)",
+            }}
+          >
+            {(() => {
+              const items = lanes.flatMap(({ agent, limits }) =>
+                limits.map((limit) => ({ agent, limit }))
+              );
+              const track = reduced || items.length <= 1 ? items : [...items, ...items];
+              return (
+                <div
+                  className={
+                    reduced || items.length <= 1
+                      ? "flex gap-2.5 overflow-x-auto pb-1"
+                      : "animate-idledesk-marquee flex w-max gap-2.5"
+                  }
+                >
+                  {track.map(({ agent, limit }, idx) => {
+                    const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
+                    const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
+                    const blockedByHigherCap =
+                      isReady && limit.type === "FIVE_HOUR"
+                        ? agent.limits.some(
+                            (other) =>
+                              (other.type === "WEEKLY" || other.type === "MONTHLY") &&
+                              other.status === "COOLING" &&
+                              other.nextResetAt &&
+                              new Date(other.nextResetAt).getTime() > nowMs
+                          )
+                        : false;
+                    const { textClass } = !isReady
+                      ? getUrgencyTone(Math.min(resetMs, windowEndMs) - nowMs)
+                      : { textClass: blockedByHigherCap ? "text-soon" : "text-ready" };
 
-                return (
-                  <button
-                    key={limit.id}
-                    type="button"
-                    onClick={() => onSelectLimit?.({ agent, limit })}
-                    className={`flex w-full items-center justify-between gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors hover:bg-secondary ${
-                      selectedLimitId === limit.id
-                        ? "border-primary bg-primary/10"
-                        : "border-border bg-secondary/50"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <AgentLogo
-                        name={agent.name}
-                        logoUrl={agent.logoUrl}
-                        presetKey={agent.presetKey}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-medium">{agent.name}</p>
-                        <p className="truncate text-[13px] text-muted-foreground">
-                          {limit.scope} · {formatLimitTypeLabel(limit.type)}
-                        </p>
-                      </div>
-                    </div>
-                    {isReady ? (
-                      <Badge variant="ready">Ready</Badge>
-                    ) : (
-                      <span
-                        className={`shrink-0 font-mono text-[13px] font-semibold tabular-nums whitespace-nowrap ${textClass}`}
+                    return (
+                      <button
+                        key={`${limit.id}-${idx}`}
+                        type="button"
+                        onClick={() => onSelectLimit?.({ agent, limit })}
+                        className={`flex shrink-0 items-center gap-2.5 rounded-[12px] border px-3 py-2 text-left transition-colors hover:bg-secondary ${
+                          selectedLimitId === limit.id
+                            ? "border-primary bg-primary/10"
+                            : "border-border bg-secondary/50"
+                        }`}
                       >
-                        <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })
-            )}
+                        <AgentLogo
+                          name={agent.name}
+                          logoUrl={agent.logoUrl}
+                          presetKey={agent.presetKey}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium">{agent.name}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {limit.scope} · {formatLimitTypeLabel(limit.type)}
+                          </p>
+                        </div>
+                        {blockedByHigherCap ? (
+                          <Badge variant="soon" className="h-5 px-1.5 text-[11px]">
+                            Not available
+                          </Badge>
+                        ) : isReady ? (
+                          <Badge variant="ready" className="h-5 px-1.5 text-[11px]">
+                            Ready
+                          </Badge>
+                        ) : (
+                          <span
+                            className={`shrink-0 font-mono text-[12px] font-semibold tabular-nums whitespace-nowrap ${textClass}`}
+                          >
+                            <RollingNumber
+                              text={formatCountdownNoSeconds(limit.nextResetAt, nowMs)}
+                            />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </>
       )}

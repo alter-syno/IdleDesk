@@ -90,6 +90,24 @@
   --mobile-touch: 40px;
 }
 
+@keyframes idledesk-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-idledesk-marquee {
+  animation: idledesk-marquee 18s linear infinite;
+}
+
+.animate-idledesk-marquee:hover,
+.animate-idledesk-marquee:active {
+  animation-play-state: paused;
+}
+
 .dark {
   --background: #0d0e11;
   --foreground: #f4f4f6;

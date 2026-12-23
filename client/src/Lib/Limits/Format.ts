@@ -41,6 +41,35 @@ export function formatSecondsCountdown(totalSecondsInput: number): string {
   return `${seconds}s`;
 }
 
+export function formatCountdownNoSeconds(targetIso: string | null, nowMs: number): string {
+  if (!targetIso) return "Ready";
+  const diffMs = new Date(targetIso).getTime() - nowMs;
+  if (diffMs <= 0) return "Ready";
+
+  const totalSeconds = Math.floor(diffMs / 1000);
+  const months = Math.floor(totalSeconds / (30 * 86400));
+  const days = Math.floor((totalSeconds % (30 * 86400)) / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+
+  if (months > 0) {
+    return `${months}mo ${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(
+      2,
+      "0"
+    )}m`;
+  }
+  if (days > 0) {
+    return `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m`;
+  }
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, "0")}m`;
+  }
+  if (minutes > 0) {
+    return `${minutes}m`;
+  }
+  return "< 1m";
+}
+
 export function formatCountdown(targetIso: string | null, nowMs: number): string {
   if (!targetIso) return "Ready";
   const diffMs = new Date(targetIso).getTime() - nowMs;

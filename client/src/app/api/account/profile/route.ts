@@ -109,7 +109,20 @@ export async function PATCH(request: Request) {
     return errorJson(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid input");
   }
 
-  const imageCheck = createAvatarImageSchema().safeParse(parsed.data.image);
+  const [currentUser, googleImage] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { image: true },
+    }),
+    extractGooglePicture(user.id),
+  ]);
+
+  const allowedGoogleOrCurrent =
+    parsed.data.image && googleImage && parsed.data.image === googleImage
+      ? googleImage
+      : (currentUser?.image ?? user.image ?? null);
+
+  const imageCheck = createAvatarImageSchema(allowedGoogleOrCurrent).safeParse(parsed.data.image);
   if (!imageCheck.success) {
     return errorJson(400, "VALIDATION_ERROR", "Invalid profile image selection");
   }

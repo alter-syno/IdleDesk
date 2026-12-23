@@ -3,6 +3,7 @@
 import { Check, Crop, ImagePlus, Trash2, Upload, ZoomIn, ZoomOut } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { UserAvatar } from "@/Components/Shell/UserAvatar";
 import { Button } from "@/Components/Ui/Button";
 import { Tooltip } from "@/Components/Ui/Tooltip";
@@ -32,6 +33,7 @@ export function ProfilePictureEditor({
   const [zoom, setZoom] = useState(1);
   const [offsetX, setOffsetX] = useState(0);
   const [offsetY, setOffsetY] = useState(0);
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
 
   function startCropFromFile(file: File) {
     if (!ALLOWED_TYPES.has(file.type)) {
@@ -186,14 +188,7 @@ export function ProfilePictureEditor({
                 variant="ghost"
                 size="sm"
                 disabled={uploading}
-                onClick={() => {
-                  if (googleImage && value !== googleImage) {
-                    onChange(googleImage);
-                    toast.info("Restored your Google profile picture");
-                  } else {
-                    onChange("");
-                  }
-                }}
+                onClick={() => setRemoveConfirmOpen(true)}
               >
                 <Trash2 className="size-3.5" />
                 Remove
@@ -321,6 +316,34 @@ export function ProfilePictureEditor({
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title={
+          googleImage && value !== googleImage
+            ? "Restore Google profile photo?"
+            : "Remove profile photo?"
+        }
+        description={
+          googleImage && value !== googleImage
+            ? "This will update your preview to your Google account photo. Click Save profile to confirm and save it to your account."
+            : "This will clear your photo to initials in the preview. Click Save profile to confirm and save it to your account."
+        }
+        confirmLabel={googleImage && value !== googleImage ? "Restore Google photo" : "Remove"}
+        cancelLabel="Cancel"
+        destructive={!(googleImage && value !== googleImage)}
+        onConfirm={() => {
+          setRemoveConfirmOpen(false);
+          if (googleImage && value !== googleImage) {
+            onChange(googleImage);
+            toast.info("Preview updated to Google photo — click Save profile to confirm");
+          } else {
+            onChange("");
+            toast.info("Photo removed from preview — click Save profile to confirm");
+          }
+        }}
+        onOpenChange={setRemoveConfirmOpen}
+      />
     </div>
   );
 }
