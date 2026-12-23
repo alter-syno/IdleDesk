@@ -215,15 +215,15 @@ pub fn render_email_batch(
         format!("{app_name}: {} agent limit updates", items.len())
     };
 
-    let header_html = match &config.email_logo_url {
+    let logo_html = match &config.email_logo_url {
         Some(url) => format!(
-            "<img src=\"{}\" alt=\"{}\" width=\"48\" height=\"48\" style=\"display:block;border:0;\" />",
+            "<img src=\"{}\" alt=\"{}\" width=\"28\" height=\"28\" style=\"display:block;width:28px;height:28px;border-radius:8px;border:0;\" />",
             escape_html(url),
             escape_html(app_name)
         ),
         None => format!(
-            "<span style=\"font-size:20px;font-weight:700;color:#000000;\">{}</span>",
-            escape_html(app_name)
+            "<span style=\"display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background-color:#2452F5;color:#FFFFFF;font-size:14px;font-weight:700;\">{}</span>",
+            escape_html(&app_name.chars().take(1).collect::<String>())
         ),
     };
 
@@ -245,13 +245,24 @@ pub fn render_email_batch(
             format!(" ({})", item.scope)
         };
         let limit_desc = format!("{}{}", item.limit_type.label(), scope_suffix);
+        let (badge_label, badge_bg, badge_color) = match item.kind {
+            Kind::Reset => ("Ready now", "#DCFCE7", "#15803D"),
+            Kind::Soon => ("Resets soon", "#FEF3C7", "#D97706"),
+            Kind::Today => ("Resets today", "#EEF2FF", "#2452F5"),
+        };
 
         items_html.push_str(&format!(
-            "<div style=\"border:1px solid #e5e5e5;border-radius:8px;padding:16px;margin-bottom:12px;\">\
-             <p style=\"margin:0 0 6px 0;font-size:16px;font-weight:700;color:#000000;\">{}</p>\
-             <p style=\"margin:0 0 8px 0;font-size:14px;color:#000000;\">{}</p>\
-             <p style=\"margin:0 0 12px 0;font-size:13px;color:#333333;\">Limit: {} &middot; Local reset time: {}</p>\
-             <a href=\"{}\" style=\"display:inline-block;background-color:#5BB8FF;color:#000000;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:6px;\">Start window</a>\
+            "<div style=\"background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:20px;padding:24px;margin-bottom:14px;\">\
+             <span style=\"display:inline-block;padding:4px 10px;border-radius:9999px;background-color:{badge_bg};color:{badge_color};font-size:12px;font-weight:600;line-height:16px;margin-bottom:12px;\">{badge_label}</span>\
+             <p style=\"margin:0 0 6px 0;font-size:18px;line-height:24px;font-weight:700;color:#101114;\">{}</p>\
+             <p style=\"margin:0 0 16px 0;font-size:14px;line-height:22px;color:#5F6470;\">{}</p>\
+             <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 18px 0;border:1px solid #E5E7EB;border-radius:12px;background-color:#F3F4F6;border-collapse:separate;\">\
+             <tr><td style=\"padding:10px 14px 6px;font-size:12px;color:#5F6470;font-weight:500;\">Limit</td>\
+             <td align=\"right\" style=\"padding:10px 14px 6px;font-size:13px;color:#101114;font-weight:600;\">{}</td></tr>\
+             <tr><td style=\"padding:6px 14px 10px;font-size:12px;color:#5F6470;font-weight:500;border-top:1px solid #E5E7EB;\">Local reset time</td>\
+             <td align=\"right\" style=\"padding:6px 14px 10px;font-size:13px;color:#101114;font-weight:600;font-variant-numeric:tabular-nums;border-top:1px solid #E5E7EB;\">{}</td></tr>\
+             </table>\
+             <a href=\"{}\" style=\"display:inline-block;background-color:#2452F5;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:12px;\">Start window</a>\
              </div>",
             escape_html(&item.agent_name),
             escape_html(&lead),
@@ -267,17 +278,29 @@ pub fn render_email_batch(
     }
 
     let html = format!(
-        "<!DOCTYPE html><html><body style=\"margin:0;padding:24px;background-color:#ffffff;font-family:Arial,sans-serif;color:#000000;\">\
-         <div style=\"max-width:560px;margin:0 auto;\">\
-         <div style=\"margin-bottom:20px;\">{header_html}</div>\
-         {items_html}\
-         <div style=\"margin-top:20px;\">\
-         <a href=\"{}\" style=\"display:inline-block;background-color:#000000;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:6px;\">Open Dashboard</a>\
-         </div>\
-         <p style=\"margin-top:24px;font-size:12px;color:#555555;\">\
-         <a href=\"{}\" style=\"color:#555555;\">Unsubscribe from email alerts</a>\
-         </p>\
-         </div></body></html>",
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\" /></head>\
+         <body style=\"margin:0;padding:0;background-color:#F3F4F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101114;\">\
+         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#F3F4F6;padding:28px 12px;\">\
+         <tr><td align=\"center\">\
+         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;margin:0 auto;\">\
+         <tr><td style=\"padding:0 4px 16px;\">\
+         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>\
+         <td style=\"vertical-align:middle;\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr>\
+         <td style=\"vertical-align:middle;padding-right:10px;\">{logo_html}</td>\
+         <td style=\"vertical-align:middle;font-size:16px;font-weight:700;color:#101114;\">{}</td>\
+         </tr></table></td>\
+         <td align=\"right\" style=\"vertical-align:middle;font-size:12px;color:#5F6470;font-weight:500;\">Limit Time Scheduler</td>\
+         </tr></table>\
+         </td></tr>\
+         <tr><td>{items_html}</td></tr>\
+         <tr><td style=\"padding-top:6px;\">\
+         <a href=\"{}\" style=\"display:inline-block;background-color:#101114;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:12px;\">Open Dashboard</a>\
+         </td></tr>\
+         <tr><td style=\"padding-top:20px;font-size:12px;color:#5F6470;\">\
+         <a href=\"{}\" style=\"color:#5F6470;text-decoration:underline;\">Unsubscribe from email alerts</a>\
+         </td></tr>\
+         </table></td></tr></table></body></html>",
+        escape_html(app_name),
         escape_html(app_url),
         escape_html(&unsubscribe_url)
     );
@@ -337,7 +360,7 @@ mod tests {
         assert!(subject.contains("is back at its desk"));
         assert!(!html.contains("<Script>"));
         assert!(html.contains("Claude &lt;Script&gt;"));
-        assert!(html.contains("width=\"48\""));
+        assert!(html.contains("width=\"28\""));
         assert!(html.contains("https://app.idledesk.dev/agents/ag-1?start=lim-1"));
         assert!(html.contains("https://app.idledesk.dev/unsubscribe?token=unsub-tok"));
         assert!(text.contains("https://app.idledesk.dev/agents/ag-1?start=lim-1"));
