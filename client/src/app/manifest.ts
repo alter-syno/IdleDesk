@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: NEXT_PUBLIC_APP_NAME,
     short_name: NEXT_PUBLIC_APP_NAME,
     description:
-      "Track 5-hour windows and weekly quotas for Claude Code, Cursor, Codex, and Antigravity.",
+      "AI agent limit time scheduler and reset alarm with email and in-app notifications.",
     start_url: "/dashboard",
     display: "standalone",
     background_color: "#ffffff",

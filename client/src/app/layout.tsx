@@ -13,17 +13,27 @@ const schibstedGrotesk = Schibsted_Grotesk({
 
 export function generateMetadata(): Metadata {
   const { NEXT_PUBLIC_APP_NAME, NEXT_PUBLIC_SITE_URL } = getPublicEnv();
-  const defaultTitle = `${NEXT_PUBLIC_APP_NAME} — AI Coding Agent Limit Tracker`;
+  const defaultTitle = `${NEXT_PUBLIC_APP_NAME} — AI Agent Limit Time Scheduler & Reset Alarm`;
   const defaultDescription =
-    "Track 5-hour windows and weekly quotas for Claude Code, Cursor, Codex, and Antigravity with live countdowns and alerts.";
+    "Set a reset alarm for your AI coding agent limits. Schedule 5-hour, weekly, and monthly cooldown timers with email and in-app notifications.";
 
   return {
     metadataBase: new URL(NEXT_PUBLIC_SITE_URL),
+    applicationName: NEXT_PUBLIC_APP_NAME,
     title: {
       default: defaultTitle,
       template: `%s | ${NEXT_PUBLIC_APP_NAME}`,
     },
     description: defaultDescription,
+    keywords: [
+      "AI agent limit time scheduler",
+      "AI coding limit reset alarm",
+      "Claude Code limit timer",
+      "Cursor quota reset tracker",
+      "Antigravity limit countdown",
+      "AI rate limit email alert",
+    ],
+    category: "Developer Tools",
     verification: {
       google: "n4IbAxGUI2dQJHsZ3ov6QvBI4ChZQ__1xzUOYbMtGuk",
     },
