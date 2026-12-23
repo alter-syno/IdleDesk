@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, Info, Lock, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Info, Lock } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
-import { BrandMark } from "@/Components/Shell/BrandMark";
+import { SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { GoogleIcon } from "@/Components/Shell/GoogleIcon";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
@@ -150,16 +150,15 @@ export function SignUpForm({
   }
 
   return (
-    <div className="w-full max-w-md space-y-6">
-      <div className="space-y-2 text-center">
-        <Link href="/" className="inline-flex justify-center">
-          <BrandMark />
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
-        <p className="text-sm text-muted-foreground">Set up your workspace in 3 quick steps.</p>
-      </div>
+    <div className="w-full max-w-md space-y-5">
+      <div className="rounded-[20px] border border-border bg-card p-6 sm:p-7 space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-tight">Create account</h1>
+          <p className="text-[13px] text-muted-foreground">
+            Track cooldowns, configure alert lead times, and share read-only widgets.
+          </p>
+        </div>
 
-      <div className="rounded-[20px] border border-border bg-card p-6 space-y-4">
         {googleEnabled ? (
           <>
             <Tooltip content="Creates your account automatically and opens a quick profile setup.">
@@ -173,32 +172,53 @@ export function SignUpForm({
                 Continue with Google
               </Button>
             </Tooltip>
-            <div className="relative flex items-center py-1">
+            <div className="relative flex items-center py-0.5">
               <div className="flex-grow border-t border-border" />
-              <span className="mx-3 text-[13px] text-muted-foreground">or step setup</span>
+              <span className="mx-3 text-[12px] text-muted-foreground">or with email</span>
               <div className="flex-grow border-t border-border" />
             </div>
           </>
         ) : null}
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1 font-medium text-foreground">
-              <Sparkles className="size-3.5 text-primary" />
-              Step {step} of 3
-            </span>
-            <span>{step === 1 ? "Account" : step === 2 ? "Security" : "Avatar"}</span>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {[1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                className={`h-1 rounded-full transition-colors ${
-                  idx <= step ? "bg-primary" : "bg-muted"
+        <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-border bg-secondary p-1">
+          {(
+            [
+              { id: 1, label: "1. Account" },
+              { id: 2, label: "2. Security" },
+              { id: 3, label: "3. Avatar" },
+            ] as const
+          ).map((item) => {
+            const active = step === item.id;
+            const canJump = item.id < step;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={!canJump && !active}
+                onClick={() => {
+                  if (canJump) {
+                    setError(null);
+                    setStep(item.id);
+                  }
+                }}
+                className={`relative rounded-[9px] px-2 py-1.5 text-[12px] font-medium transition-colors ${
+                  active
+                    ? "text-primary-foreground"
+                    : canJump
+                      ? "text-foreground hover:bg-background/50"
+                      : "text-muted-foreground"
                 }`}
-              />
-            ))}
-          </div>
+              >
+                {active ? (
+                  <SlidingIndicator
+                    layoutId="signup-step-pill"
+                    className="rounded-[9px] bg-primary"
+                  />
+                ) : null}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -221,7 +241,7 @@ export function SignUpForm({
                   id="signup-email"
                   type="email"
                   autoComplete="email"
-                  placeholder="you@example.com"
+                  placeholder="name@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -237,7 +257,7 @@ export function SignUpForm({
                 </div>
                 <Input
                   id="signup-username"
-                  placeholder="alex_dev"
+                  placeholder="your_handle"
                   value={username}
                   onChange={(e) => setUsername(e.target.value.toLowerCase())}
                   required
@@ -265,7 +285,7 @@ export function SignUpForm({
                 <Label htmlFor="signup-name">Full name</Label>
                 <Input
                   id="signup-name"
-                  placeholder="Alex Rivera"
+                  placeholder="Your name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -274,20 +294,33 @@ export function SignUpForm({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="signup-password">Password (12+ characters)</Label>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Label htmlFor="signup-password">Password</Label>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] ${
+                      password.length >= 12 ? "text-ready" : "text-muted-foreground"
+                    }`}
+                  >
                     <Lock className="size-3" />
-                    {password.length}/12+
+                    {password.length}/12+ chars
                   </span>
                 </div>
                 <PasswordInput
                   id="signup-password"
                   autoComplete="new-password"
+                  placeholder="At least 12 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={12}
                   required
                 />
+                <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
+                  <div
+                    className={`h-full transition-all duration-200 ${
+                      password.length >= 12 ? "bg-ready" : "bg-primary"
+                    }`}
+                    style={{ width: `${Math.min(100, (password.length / 12) * 100)}%` }}
+                  />
+                </div>
               </div>
 
               {error ? <p className="text-xs text-destructive">{error}</p> : null}

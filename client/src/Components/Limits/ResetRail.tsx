@@ -36,17 +36,20 @@ function getUrgencyTone(remainingMs: number, spanMs: number) {
   if (ratio >= 2 / 3) {
     return {
       barClass: "bg-destructive/20 border-r-2 border-destructive text-foreground",
+      lineClass: "bg-destructive",
       textClass: "text-destructive",
     };
   }
   if (ratio >= 1 / 3) {
     return {
       barClass: "bg-soon/20 border-r-2 border-soon text-foreground",
+      lineClass: "bg-soon",
       textClass: "text-soon",
     };
   }
   return {
     barClass: "bg-ready/20 border-r-2 border-ready text-foreground",
+    lineClass: "bg-ready",
     textClass: "text-ready",
   };
 }
@@ -221,7 +224,7 @@ export function ResetRail({
                         const clampedEnd = Math.min(resetMs, windowEndMs);
                         const remainingMs = clampedEnd - nowMs;
                         const widthPct = Math.max(8, Math.min(100, (remainingMs / spanMs) * 100));
-                        const { barClass } = getUrgencyTone(remainingMs, spanMs);
+                        const { barClass, lineClass } = getUrgencyTone(remainingMs, spanMs);
 
                         return (
                           <div
@@ -230,7 +233,7 @@ export function ResetRail({
                           >
                             <div
                               aria-hidden="true"
-                              className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
+                              className={`absolute top-0 bottom-0 left-0 z-10 w-0.5 ${lineClass}`}
                             />
                             <Tooltip
                               content={`${agent.name} (${limit.scope}) resets ${formatLocalDateTime(

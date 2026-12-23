@@ -1,10 +1,11 @@
 "use client";
 
+import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
-import { BrandMark } from "@/Components/Shell/BrandMark";
+import { AuthShell } from "@/Components/Shell/AuthShell";
 import { Button } from "@/Components/Ui/Button";
 import { Label } from "@/Components/Ui/Label";
 
@@ -42,55 +43,75 @@ function ResetPasswordInner() {
   }
 
   return (
-    <div className="w-full max-w-sm space-y-6">
-      <div className="space-y-2 text-center">
-        <Link href="/" className="inline-flex justify-center">
-          <BrandMark />
-        </Link>
-        <h1 className="text-xl font-semibold tracking-tight">Choose a new password</h1>
+    <div className="w-full max-w-md rounded-[20px] border border-border bg-card p-6 sm:p-7 space-y-5">
+      <div className="space-y-1">
+        <h1 className="text-[22px] font-semibold tracking-tight">Choose a new password</h1>
+        <p className="text-[13px] text-muted-foreground">
+          Use at least 12 characters. Updating your password signs out existing sessions.
+        </p>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-5 space-y-4">
-        {done ? (
-          <div className="space-y-3 text-center">
-            <p className="text-sm text-foreground">Your password has been updated.</p>
-            <Link href="/sign-in" className="inline-flex">
-              <Button>Sign in</Button>
-            </Link>
-          </div>
-        ) : !token ? (
-          <p className="text-sm text-destructive">Missing reset token.</p>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="reset-password">New password (12+ characters)</Label>
-              <PasswordInput
-                id="reset-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                minLength={12}
-                required
-              />
+      {done ? (
+        <div className="space-y-4 rounded-[12px] border border-border bg-secondary/40 p-4 text-center">
+          <CheckCircle2 className="mx-auto size-6 text-ready" />
+          <p className="text-[14px] text-foreground">Your password has been updated.</p>
+          <Link href="/sign-in" className="inline-flex">
+            <Button size="sm">Sign in</Button>
+          </Link>
+        </div>
+      ) : !token ? (
+        <div className="space-y-3">
+          <p className="text-[14px] text-destructive">Missing or invalid reset token.</p>
+          <Link
+            href="/forgot-password"
+            className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Request a new reset link
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="reset-password">New password</Label>
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] ${
+                  password.length >= 12 ? "text-ready" : "text-muted-foreground"
+                }`}
+              >
+                <Lock className="size-3" />
+                {password.length}/12+ chars
+              </span>
             </div>
-            {error ? <p className="text-xs text-destructive">{error}</p> : null}
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Updating..." : "Update password"}
-            </Button>
-          </form>
-        )}
-      </div>
+            <PasswordInput
+              id="reset-password"
+              autoComplete="new-password"
+              placeholder="At least 12 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={12}
+              required
+            />
+          </div>
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+          <Button type="submit" className="h-10 w-full" disabled={loading}>
+            {loading ? "Updating..." : "Update password"}
+          </Button>
+        </form>
+      )}
     </div>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+    <AuthShell showVisual={false}>
       <Suspense
-        fallback={<div className="h-48 w-full max-w-sm animate-pulse rounded-lg bg-muted/40" />}
+        fallback={<div className="h-56 w-full max-w-md animate-pulse rounded-[20px] bg-muted/40" />}
       >
         <ResetPasswordInner />
       </Suspense>
-    </div>
+    </AuthShell>
   );
 }

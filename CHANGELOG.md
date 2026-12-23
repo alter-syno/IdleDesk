@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.8] - 2026-12-23
+### Fixed
+- Matched the `ResetRail` left-edge `Now` line color to each bar's green/yellow/red urgency tone so it no longer renders as a clashing blue stripe.
+
+### Changed
+- Revamped `/sign-in`, `/sign-up`, `/forgot-password`, and `/reset-password` with a shared `AuthShell` header, dark-mode-friendly visual/info panel, interactive step tabs (`1. Account`, `2. Security`, `3. Avatar`), live password length meter, and clean placeholders.
+
 ## [1.0.7] - 2026-12-23
 ### Changed
 - Synced the Dashboard header **I hit my limit** button (left of **Add timer**) with the active Reset Rail mode (`5-hour` vs. `Weekly`), showing **Weekly timer running** / **Monthly timer running** when all weekly/monthly limits already have active countdowns, or opening the in-place reset modal when ready.

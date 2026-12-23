@@ -1,13 +1,12 @@
 "use client";
 
-import { AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
-import { BrandMark } from "@/Components/Shell/BrandMark";
 import { GoogleIcon } from "@/Components/Shell/GoogleIcon";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
@@ -83,15 +82,15 @@ export function SignInForm({
   }
 
   return (
-    <div className="w-full max-w-sm space-y-6">
-      <div className="space-y-2 text-center">
-        <Link href="/" className="inline-flex justify-center">
-          <BrandMark />
-        </Link>
-        <h1 className="text-[20px] font-semibold tracking-tight">Sign in</h1>
-      </div>
+    <div className="w-full max-w-md space-y-5">
+      <div className="rounded-[20px] border border-border bg-card p-6 sm:p-7 space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-tight">Sign in</h1>
+          <p className="text-[13px] text-muted-foreground">
+            Open your reset rail, countdown alerts, and embeddable widgets.
+          </p>
+        </div>
 
-      <div className="rounded-[20px] border border-border bg-card p-6 space-y-4">
         {googleEnabled ? (
           <Button
             type="button"
@@ -109,11 +108,6 @@ export function SignInForm({
           </Button>
         ) : null}
 
-        <p className="text-[13px] text-muted-foreground leading-relaxed">
-          We store your email, username, profile picture, and encrypted agent timer schedules—never
-          your AI provider keys or prompts.
-        </p>
-
         {error ? (
           <div
             role="alert"
@@ -128,19 +122,20 @@ export function SignInForm({
           <button
             type="button"
             onClick={() => setShowEmailForm(true)}
-            className="w-full text-center text-[13px] text-muted-foreground hover:text-foreground hover:underline"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-[12px] border border-border bg-secondary/50 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary"
           >
             Sign in with email and password instead
+            <ArrowRight className="size-3.5" />
           </button>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3 border-t border-border pt-3">
+          <form onSubmit={handleSubmit} className="space-y-3 border-t border-border pt-4">
             <div className="space-y-1.5">
               <Label htmlFor="signin-email">Email</Label>
               <Input
                 id="signin-email"
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="name@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -160,6 +155,7 @@ export function SignInForm({
               <PasswordInput
                 id="signin-password"
                 autoComplete="current-password"
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -173,20 +169,18 @@ export function SignInForm({
           </form>
         )}
 
-        <div className="flex items-center justify-center gap-1.5 text-[13px] text-muted-foreground">
-          <ShieldCheck className="size-3.5 text-primary" />
-          <span>Rate-limited &amp; Argon2id secured</span>
+        <div className="flex items-center justify-between border-t border-border pt-3 text-[12px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="size-3.5 text-primary" />
+            Rate-limited &amp; Argon2id secured
+          </span>
+          {allowSignup ? (
+            <Link href="/sign-up" className="font-medium text-foreground hover:underline">
+              Create account
+            </Link>
+          ) : null}
         </div>
       </div>
-
-      {allowSignup ? (
-        <p className="text-center text-[13px] text-muted-foreground">
-          New here?{" "}
-          <Link href="/sign-up" className="font-medium text-foreground underline">
-            Create an account
-          </Link>
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import { ArrowLeft, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { BrandMark } from "@/Components/Shell/BrandMark";
+import { AuthShell } from "@/Components/Shell/AuthShell";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
@@ -43,43 +44,56 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="space-y-2 text-center">
-          <Link href="/" className="inline-flex justify-center">
-            <BrandMark />
-          </Link>
-          <h1 className="text-xl font-semibold tracking-tight">Reset password</h1>
+    <AuthShell showVisual={false}>
+      <div className="w-full max-w-md rounded-[20px] border border-border bg-card p-6 sm:p-7 space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-tight">Reset password</h1>
+          <p className="text-[13px] text-muted-foreground">
+            Enter your account email and we will send a single-use reset link valid for 1 hour.
+          </p>
         </div>
 
-        <div className="rounded-lg border border-border bg-card p-5 space-y-4">
-          {message ? (
-            <div className="space-y-3 text-center">
-              <p className="text-sm text-foreground">{message}</p>
-              <Link href="/sign-in" className="inline-flex">
-                <Button variant="outline">Back to sign in</Button>
+        {message ? (
+          <div className="space-y-4 rounded-[12px] border border-border bg-secondary/40 p-4 text-center">
+            <MailCheck className="mx-auto size-6 text-primary" />
+            <p className="text-[14px] text-foreground">{message}</p>
+            <Link href="/sign-in" className="inline-flex">
+              <Button variant="outline" size="sm">
+                <ArrowLeft className="size-3.5" />
+                Back to sign in
+              </Button>
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="forgot-email">Email</Label>
+              <Input
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                placeholder="name@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            {error ? <p className="text-xs text-destructive">{error}</p> : null}
+            <Button type="submit" className="h-10 w-full" disabled={loading}>
+              {loading ? "Sending..." : "Send reset link"}
+            </Button>
+            <div className="text-center">
+              <Link
+                href="/sign-in"
+                className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="size-3.5" />
+                Back to sign in
               </Link>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="forgot-email">Email</Label>
-                <Input
-                  id="forgot-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              {error ? <p className="text-xs text-destructive">{error}</p> : null}
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Sending..." : "Send reset link"}
-              </Button>
-            </form>
-          )}
-        </div>
+          </form>
+        )}
       </div>
-    </div>
+    </AuthShell>
   );
 }
