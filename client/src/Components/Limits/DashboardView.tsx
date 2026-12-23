@@ -886,30 +886,49 @@ export function DashboardView() {
                     ) : null}
 
                     {selectedEntry.limit.type === "FIVE_HOUR" ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={!heroIsReady || heroUnavailable}
-                        className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
-                        onClick={() => setStartTarget(selectedEntry)}
+                      <Tooltip
+                        content={
+                          heroUnavailable
+                            ? "Blocked by active Weekly/Monthly limit"
+                            : !heroIsReady
+                              ? "Available once the current timer finishes"
+                              : "Start 5-hour cooldown"
+                        }
                       >
-                        <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
-                        {heroUnavailable ? "Blocked" : "I hit my limit"}
-                      </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!heroIsReady || heroUnavailable}
+                          className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
+                          onClick={() => setStartTarget(selectedEntry)}
+                        >
+                          <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
+                          {heroUnavailable ? "Blocked" : "I hit my limit"}
+                        </Button>
+                      </Tooltip>
                     ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
-                        onClick={() => {
-                          setFixedHitTarget(selectedEntry);
-                          setFixedResetValue(defaultFixedResetInput(selectedEntry.limit));
-                        }}
+                      <Tooltip
+                        content={
+                          !heroIsReady
+                            ? "Available once the current timer finishes"
+                            : "Set next reset date & time"
+                        }
                       >
-                        <AnimatedIcon kind="flame" className="size-3.5 text-soon" />I hit my limit
-                      </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!heroIsReady}
+                          className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
+                          onClick={() => {
+                            setFixedHitTarget(selectedEntry);
+                            setFixedResetValue(defaultFixedResetInput(selectedEntry.limit));
+                          }}
+                        >
+                          <AnimatedIcon kind="flame" className="size-3.5 text-soon" />I hit my limit
+                        </Button>
+                      </Tooltip>
                     )}
                   </div>
                 </div>
@@ -1147,35 +1166,41 @@ export function DashboardView() {
                     )}
 
                     <div className="relative flex items-center gap-0.5 rounded-[10px] border border-border bg-secondary/40 p-0.5">
-                      {isReady && limit.type === "FIVE_HOUR" ? (
-                        <Tooltip
-                          content={
-                            blockedByHigherCap
+                      {(() => {
+                        const canStart =
+                          limit.type === "FIVE_HOUR" && isReady && !blockedByHigherCap;
+                        const playTooltip =
+                          limit.type !== "FIVE_HOUR"
+                            ? `${formatLimitTypeLabel(limit.type)} quotas reset on schedule`
+                            : blockedByHigherCap
                               ? `Disabled while ${formatLimitTypeLabel(
                                   blockedByHigherCap.type
                                 ).toLowerCase()} limit is cooling`
-                              : "Start 5-hour window"
-                          }
-                        >
-                          <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="ghost"
-                            disabled={Boolean(blockedByHigherCap)}
-                            aria-label="Start 5-hour window"
-                            className="size-7"
-                            onClick={() => setStartTarget({ agent, limit })}
-                          >
-                            <AnimatedIcon
-                              kind="play"
-                              className={cn(
-                                "size-3.5",
-                                blockedByHigherCap ? "text-muted-foreground/50" : "text-ready"
-                              )}
-                            />
-                          </Button>
-                        </Tooltip>
-                      ) : null}
+                              : !isReady
+                                ? "5-hour window is already running"
+                                : "Start 5-hour window";
+                        return (
+                          <Tooltip content={playTooltip}>
+                            <Button
+                              type="button"
+                              size="icon-xs"
+                              variant="ghost"
+                              disabled={!canStart}
+                              aria-label="Start 5-hour window"
+                              className="size-7"
+                              onClick={() => setStartTarget({ agent, limit })}
+                            >
+                              <AnimatedIcon
+                                kind="play"
+                                className={cn(
+                                  "size-3.5",
+                                  canStart ? "text-ready" : "text-muted-foreground/40"
+                                )}
+                              />
+                            </Button>
+                          </Tooltip>
+                        );
+                      })()}
                       <Tooltip content={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}>
                         <Button
                           type="button"

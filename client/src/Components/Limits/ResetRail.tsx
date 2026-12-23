@@ -188,6 +188,16 @@ export function ResetRail({
                         const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
 
                         if (isReady) {
+                          const blockedByHigherCap =
+                            limit.type === "FIVE_HOUR"
+                              ? agent.limits.find(
+                                  (other) =>
+                                    (other.type === "WEEKLY" || other.type === "MONTHLY") &&
+                                    other.status === "COOLING" &&
+                                    other.nextResetAt &&
+                                    new Date(other.nextResetAt).getTime() > nowMs
+                                )
+                              : undefined;
                           return (
                             <div
                               key={limit.id}
@@ -195,7 +205,9 @@ export function ResetRail({
                             >
                               <div
                                 aria-hidden="true"
-                                className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
+                                className={`absolute top-0 bottom-0 left-0 z-10 w-0.5 ${
+                                  blockedByHigherCap ? "bg-soon" : "bg-primary"
+                                }`}
                               />
                               <AnimatePresence mode="wait" initial={false}>
                                 <motion.button
@@ -209,10 +221,18 @@ export function ResetRail({
                                   className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   <span className="truncate font-medium text-foreground">
-                                    {limit.scope} · Ready
+                                    {blockedByHigherCap
+                                      ? `${limit.scope} · Blocked by ${formatLimitTypeLabel(
+                                          blockedByHigherCap.type
+                                        )}`
+                                      : `${limit.scope} · Ready`}
                                   </span>
-                                  <span className="shrink-0 text-ready font-medium">
-                                    Available now
+                                  <span
+                                    className={`shrink-0 font-medium ${
+                                      blockedByHigherCap ? "text-soon" : "text-ready"
+                                    }`}
+                                  >
+                                    {blockedByHigherCap ? "Not available" : "Available now"}
                                   </span>
                                 </motion.button>
                               </AnimatePresence>

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { PageReveal, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
 import { ComboboxSelect } from "@/Components/Ui/ComboboxSelect";
@@ -14,6 +15,7 @@ import { DatePicker, DateTimePicker } from "@/Components/Ui/DateTimePicker";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
 import { AgentWizardSkeleton } from "@/Components/Ui/PageSkeletons";
+import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatLimitTypeLabel } from "@/Lib/Limits/Format";
 import { MOTION_DURATION, MOTION_EASE } from "@/Lib/Motion";
@@ -305,16 +307,23 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
     <PageReveal
       loading={loading}
       skeleton={<AgentWizardSkeleton />}
-      className="mx-auto max-w-2xl space-y-6"
+      className="mx-auto max-w-2xl space-y-4"
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {mode === "edit" ? "Edit agent" : "Add agent"}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[18px] font-semibold tracking-tight sm:text-[20px]">
+            {mode === "edit" ? "Edit agent" : "Add timer"}
           </h1>
-          <p className="text-sm text-muted-foreground">Step {step} of 3</p>
+          <p className="text-[12px] text-muted-foreground sm:text-[13px]">
+            Step {step} of 3 ·{" "}
+            {step === 1
+              ? "Choose tool & subscription plan"
+              : step === 2
+                ? "Name, icon & reference date"
+                : "Configure active reset windows"}
+          </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {[1, 2, 3].map((num) => (
             <span
               key={num}
@@ -332,7 +341,7 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-5 space-y-5 overflow-hidden">
+      <div className="rounded-[16px] border border-border bg-card p-4 sm:p-5 space-y-4 overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={step}
@@ -340,12 +349,21 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -10 }}
             transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
-            className="space-y-5"
+            className="space-y-4"
           >
             {step === 1 ? (
               <>
                 <div className="space-y-2">
-                  <Label>Preset</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label>Agent preset</Label>
+                    <Tooltip content="Pick a coding tool preset to pre-fill its official quota rules (5-hour rolling, weekly, or monthly).">
+                      <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
+                    </Tooltip>
+                  </div>
+                  <p className="text-[12px] text-muted-foreground">
+                    Each preset configures the exact limit types and model groups used by that
+                    tool.
+                  </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {presets.map((preset) => {
                       const selected = presetKey === preset.key;
@@ -354,24 +372,24 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                           key={preset.key}
                           type="button"
                           onClick={() => handleSelectPreset(preset.key)}
-                          className={`relative flex items-center gap-3 rounded-md border p-3 text-left transition-colors active:scale-[0.98] ${
+                          className={`relative flex items-center gap-2.5 rounded-[12px] border p-2.5 text-left transition-colors active:scale-[0.98] ${
                             selected ? "border-primary" : "border-border hover:bg-muted/50"
                           }`}
                         >
                           {selected ? (
                             <SlidingIndicator
                               layoutId="wizard-preset-pill"
-                              className="bg-accent ring-1 ring-primary rounded-md"
+                              className="bg-accent ring-1 ring-primary rounded-[12px]"
                             />
                           ) : null}
-                          <span className="relative z-10 flex items-center gap-3">
+                          <span className="relative z-10 flex items-center gap-2.5">
                             <AgentLogo
                               name={preset.label}
                               logoUrl={preset.logoUrl}
                               presetKey={preset.key}
                               size="sm"
                             />
-                            <span className="text-sm font-medium">{preset.label}</span>
+                            <span className="text-[13px] font-medium">{preset.label}</span>
                           </span>
                         </button>
                       );
@@ -381,7 +399,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
 
                 {selectedPreset ? (
                   <div className="space-y-2">
-                    <Label>Plan</Label>
+                    <div className="flex items-center gap-1.5">
+                      <Label>Plan tier</Label>
+                      <Tooltip content="Your plan determines which model groups and reset windows (5-hour vs Weekly/Monthly) are tracked.">
+                        <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
+                      </Tooltip>
+                    </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {selectedPreset.plans.map((plan) => {
                         const selected = planKey === plan.key;
@@ -390,7 +413,7 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                             key={plan.key}
                             type="button"
                             onClick={() => handleSelectPlan(plan.key)}
-                            className={`relative rounded-md border px-3 py-2 text-left text-sm transition-colors active:scale-[0.98] ${
+                            className={`relative rounded-[12px] border px-3 py-2 text-left text-[13px] transition-colors active:scale-[0.98] ${
                               selected
                                 ? "border-primary font-medium"
                                 : "border-border hover:bg-muted/50"
@@ -399,10 +422,13 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                             {selected ? (
                               <SlidingIndicator
                                 layoutId="wizard-plan-pill"
-                                className="bg-accent ring-1 ring-primary rounded-md"
+                                className="bg-accent ring-1 ring-primary rounded-[12px]"
                               />
                             ) : null}
-                            <span className="relative z-10">{plan.label}</span>
+                            <span className="relative z-10 block">{plan.label}</span>
+                            <span className="relative z-10 block text-[11px] text-muted-foreground">
+                              {plan.limits.length} limit{plan.limits.length === 1 ? "" : "s"}
+                            </span>
                           </button>
                         );
                       })}
@@ -410,9 +436,10 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                   </div>
                 ) : null}
 
-                <div className="flex justify-end">
+                <div className="flex justify-end pt-1">
                   <Button
                     type="button"
+                    size="sm"
                     disabled={!selectedPreset || !selectedPlan}
                     onClick={() => setStep(2)}
                   >
@@ -426,7 +453,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
             {step === 2 ? (
               <>
                 <div className="space-y-1.5">
-                  <Label htmlFor="agent-name">Agent name</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="agent-name">Agent name</Label>
+                    <Tooltip content="Friendly label shown on your dashboard, reset rail, notifications, and widgets.">
+                      <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
+                    </Tooltip>
+                  </div>
                   <Input
                     id="agent-name"
                     value={name}
@@ -438,12 +470,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
 
                 <div className="space-y-2">
                   <Label>Logo</Label>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <AgentLogo
                       name={name || "A"}
                       logoUrl={logoUrl}
                       presetKey={presetKey}
-                      size="lg"
+                      size="md"
                     />
                     {cloudinaryEnabled ? (
                       <>
@@ -457,7 +489,7 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                         <Button
                           type="button"
                           variant="outline"
-                          size="sm"
+                          size="xs"
                           disabled={uploading}
                           onClick={() => fileInputRef.current?.click()}
                         >
@@ -466,15 +498,15 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                         </Button>
                       </>
                     ) : (
-                      <span className="text-xs text-muted-foreground">
-                        Uses preset logo or letter tile.
+                      <span className="text-[12px] text-muted-foreground">
+                        Uses official preset logo or initial badge.
                       </span>
                     )}
                     {logoUrl ? (
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="xs"
                         onClick={() => setLogoUrl(null)}
                       >
                         Use letter tile
@@ -484,17 +516,27 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="purchase-date">Purchase date (reference only)</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="purchase-date">Purchase date (reference only)</Label>
+                    <Tooltip content="Saved purely for your own notes—IdleDesk never calculates reset times from your billing date.">
+                      <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
+                    </Tooltip>
+                  </div>
                   <DatePicker id="purchase-date" value={purchaseDate} onChange={setPurchaseDate} />
+                  <p className="text-[12px] text-muted-foreground">
+                    Used as a personal reference only; weekly and monthly resets use the exact date
+                    you set in Step 3.
+                  </p>
                 </div>
 
-                <div className="flex justify-between">
-                  <Button type="button" variant="outline" onClick={() => setStep(1)}>
+                <div className="flex justify-between pt-1">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setStep(1)}>
                     <ArrowLeft className="size-4" />
                     Back
                   </Button>
                   <Button
                     type="button"
+                    size="sm"
                     disabled={!name.trim() || !purchaseDate}
                     onClick={() => setStep(3)}
                   >
@@ -508,7 +550,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
             {step === 3 ? (
               <>
                 <div className="space-y-1.5">
-                  <Label htmlFor="agent-timezone">Display timezone</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="agent-timezone">Display timezone</Label>
+                    <Tooltip content="Controls how reset times and Today badges are displayed for your account.">
+                      <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
+                    </Tooltip>
+                  </div>
                   <ComboboxSelect
                     id="agent-timezone"
                     value={timezone}
@@ -534,20 +581,25 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                   />
                 </div>
 
-                <div className="space-y-3">
-                  <Label>Reset times</Label>
-                  <div className="divide-y divide-border rounded-md border border-border">
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <Label>Reset times</Label>
+                    <Tooltip content="5-hour windows stay Ready until you hit a limit. Weekly & Monthly quotas require your next scheduled reset timestamp.">
+                      <AnimatedIcon kind="info" className="size-3.5 text-muted-foreground" />
+                    </Tooltip>
+                  </div>
+                  <div className="divide-y divide-border rounded-[12px] border border-border">
                     {limits.map((lim, idx) => (
                       <div key={`${lim.type}-${lim.scope}`} className="p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">{lim.scope}</span>
-                            <span className="rounded bg-secondary px-1.5 py-0.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[13px] font-medium">{lim.scope}</span>
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium">
                               {formatLimitTypeLabel(lim.type)}
                             </span>
                           </div>
                           {lim.optional ? (
-                            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                               <input
                                 type="checkbox"
                                 checked={lim.enabled}
@@ -579,10 +631,10 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                                 );
                               }}
                             />
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-[12px] text-muted-foreground">
                               {lim.type === "FIVE_HOUR"
-                                ? "Leave empty if this window is currently ready."
-                                : "Enter the next future reset date and time shown in the tool."}
+                                ? "Leave empty if this 5-hour window is currently ready; you can start it on demand later."
+                                : "Required: enter the exact future reset date and time shown in your tool."}
                             </p>
                           </div>
                         ) : null}
@@ -592,16 +644,19 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                 </div>
 
                 {validationError ? (
-                  <p className="text-xs text-destructive">{validationError}</p>
+                  <p className="text-[12px] text-destructive" role="alert">
+                    {validationError}
+                  </p>
                 ) : null}
 
-                <div className="flex justify-between">
-                  <Button type="button" variant="outline" onClick={() => setStep(2)}>
+                <div className="flex justify-between pt-1">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setStep(2)}>
                     <ArrowLeft className="size-4" />
                     Back
                   </Button>
                   <Button
                     type="button"
+                    size="sm"
                     onClick={() => {
                       if (validateStep3()) {
                         setConfirmOpen(true);

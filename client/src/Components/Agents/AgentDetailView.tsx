@@ -2,6 +2,7 @@
 
 import { AgentDetailSkeleton } from "@/Components/Ui/PageSkeletons";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,8 +14,13 @@ import { Button } from "@/Components/Ui/Button";
 import { DateTimePicker } from "@/Components/Ui/DateTimePicker";
 import { PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { Switch } from "@/Components/Ui/Switch";
+import { Tooltip } from "@/Components/Ui/Tooltip";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
-import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
+import {
+  formatCountdown,
+  formatLimitTypeLabel,
+  formatLocalDateTime,
+} from "@/Lib/Limits/Format";
 import type { Agent, Limit } from "@/Types/Contract";
 
 function toLocalInput(iso: string | null): string {
@@ -205,14 +211,18 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }
 
   return (
-    <PageReveal loading={loading} skeleton={<AgentDetailSkeleton />} className="space-y-6">
+    <PageReveal
+      loading={loading}
+      skeleton={<AgentDetailSkeleton />}
+      className="mx-auto max-w-3xl space-y-4"
+    >
       {agent ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-3 rounded-[16px] border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/dashboard"
-                className="inline-flex size-8 items-center justify-center rounded-md border border-border hover:bg-muted"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 aria-label="Back to dashboard"
               >
                 <AnimatedIcon kind="arrow-left" className="size-4" />
@@ -221,83 +231,158 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
                 name={agent.name}
                 logoUrl={agent.logoUrl}
                 presetKey={agent.presetKey}
-                size="lg"
+                size="md"
               />
-              <div>
-                <h1 className="text-xl font-semibold tracking-tight">{agent.name}</h1>
-                <p className="text-xs text-muted-foreground">
-                  Plan: {agent.plan} · Purchased {agent.purchaseDate.slice(0, 10)}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="truncate text-[18px] font-semibold tracking-tight text-foreground">
+                    {agent.name}
+                  </h1>
+                  <Badge className="h-5 px-2 text-[11px]">{agent.plan}</Badge>
+                </div>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
+                  Purchased {agent.purchaseDate.slice(0, 10)} · Timezone: {timezone}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Link href={`/agents/${agent.id}/edit`}>
-                <Button variant="outline" size="sm">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+              <Link href={`/agents/${agent.id}/edit`} className="w-full sm:w-auto">
+                <Button variant="outline" size="sm" className="h-8 w-full text-[13px] sm:w-auto">
                   <AnimatedIcon kind="edit" className="size-3.5" />
                   Edit agent
                 </Button>
               </Link>
-              <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-8 w-full text-[13px] sm:w-auto"
+                onClick={() => setDeleteOpen(true)}
+              >
                 <AnimatedIcon kind="trash" className="size-3.5" />
                 Delete
               </Button>
             </div>
           </div>
 
-          <div className="divide-y divide-border rounded-lg border border-border bg-card">
+          <div className="flex items-start gap-2 rounded-[12px] border border-border bg-secondary/40 px-3.5 py-2.5 text-[12px] text-muted-foreground">
+            <AnimatedIcon kind="info" className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            <p>
+              5-hour windows start on demand when you hit a session limit. Weekly &amp; Monthly
+              quotas follow fixed reset dates—if a higher cap is cooling, 5-hour sessions remain
+              blocked until that cap resets.
+            </p>
+          </div>
+
+          <div className="divide-y divide-border rounded-[16px] border border-border bg-card overflow-hidden">
             {agent.limits.map((limit) => {
-              const isReady = limit.status === "READY" && !limit.nextResetAt;
+              const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
+              const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
+              const blockedByHigherCap =
+                isReady && limit.type === "FIVE_HOUR"
+                  ? agent.limits.find(
+                      (other) =>
+                        (other.type === "WEEKLY" || other.type === "MONTHLY") &&
+                        other.status === "COOLING" &&
+                        other.nextResetAt &&
+                        new Date(other.nextResetAt).getTime() > nowMs
+                    )
+                  : undefined;
+
               return (
-                <div key={limit.id} className="p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">{limit.scope}</span>
-                        <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
-                        {isReady ? <Badge variant="ready">Ready</Badge> : null}
+                <div key={limit.id} className="p-3.5 sm:p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[14px] font-medium text-foreground">
+                          {limit.scope}
+                        </span>
+                        <Badge className="h-5 px-2 text-[11px]">
+                          {formatLimitTypeLabel(limit.type)}
+                        </Badge>
+                        {blockedByHigherCap ? (
+                          <Badge variant="soon" className="h-5 px-2 text-[11px]">
+                            Not available
+                          </Badge>
+                        ) : isReady ? (
+                          <Badge variant="ready" className="h-5 px-2 text-[11px]">
+                            Ready
+                          </Badge>
+                        ) : null}
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {isReady
-                          ? "Available now"
-                          : `Resets ${formatLocalDateTime(limit.nextResetAt, timezone)}`}
+                      <p className="text-[12px] text-muted-foreground">
+                        {blockedByHigherCap
+                          ? `Blocked by ${formatLimitTypeLabel(blockedByHigherCap.type)} limit`
+                          : isReady
+                            ? "Available now"
+                            : `Resets ${formatLocalDateTime(limit.nextResetAt, timezone)}`}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm font-semibold tabular-nums">
-                        {formatCountdown(limit.nextResetAt, nowMs)}
+                    <div className="shrink-0 text-right">
+                      <span
+                        className={`font-mono text-[14px] font-semibold tabular-nums ${
+                          blockedByHigherCap
+                            ? "text-soon"
+                            : isReady
+                              ? "text-ready"
+                              : "text-foreground"
+                        }`}
+                      >
+                        {blockedByHigherCap ? (
+                          "Unavailable"
+                        ) : isReady ? (
+                          "Ready"
+                        ) : (
+                          <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
+                        )}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {limit.type === "FIVE_HOUR" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setStartLimit(limit)}
+                        <Tooltip
+                          content={
+                            blockedByHigherCap
+                              ? `Unavailable while ${formatLimitTypeLabel(
+                                  blockedByHigherCap.type
+                                ).toLowerCase()} limit is cooling`
+                              : !isReady
+                                ? "5-hour window is already running"
+                                : "Start 5-hour cooldown now"
+                          }
                         >
-                          <AnimatedIcon kind="play" className="size-3.5" />
-                          Start window
-                        </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={!isReady || Boolean(blockedByHigherCap)}
+                            className="h-8 px-2.5 text-[12px]"
+                            onClick={() => setStartLimit(limit)}
+                          >
+                            <AnimatedIcon kind="play" className="size-3" />
+                            Start window
+                          </Button>
+                        </Tooltip>
                       ) : null}
                       <Button
                         type="button"
-                        size="sm"
+                        size="xs"
                         variant="secondary"
+                        className="h-8 px-2.5 text-[12px]"
                         onClick={() => {
                           setEditLimit(limit);
                           setEditTimeValue(toLocalInput(limit.nextResetAt));
                         }}
                       >
+                        <AnimatedIcon kind="edit" className="size-3" />
                         Edit time
                       </Button>
                     </div>
 
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
                       <span>Alerts</span>
                       <Switch
                         checked={limit.alertsEnabled}
