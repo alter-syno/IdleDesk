@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, Check, Trash2 } from "lucide-react";
+import { Bell, Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import {
   AnimatedList,
   AnimatedListItem,
@@ -123,7 +124,7 @@ export function NotificationsView() {
             size="sm"
             onClick={() => setClearConfirmOpen(true)}
           >
-            <Trash2 className="size-3.5" />
+            <AnimatedIcon kind="trash" className="size-3.5" />
             Clear notifications
           </Button>
         ) : null}

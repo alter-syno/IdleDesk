@@ -2,7 +2,6 @@
 
 import {
   AlertCircle,
-  Bell,
   BellOff,
   Check,
   Flame,
@@ -12,7 +11,6 @@ import {
   Play,
   Plus,
   RefreshCw,
-  Trash2,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -21,6 +19,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ResetRail, type RailTarget } from "@/Components/Limits/ResetRail";
 import {
   AnimatedList,
@@ -554,7 +553,7 @@ export function DashboardView() {
                 <AnimatedListItem
                   key={limit.id}
                   layoutId={`timer-${limit.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-secondary/40"
+                  className="group/timer flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color,transform] duration-150 hover:bg-secondary/40 active:scale-[0.995] md:hover:[transform:perspective(800px)_rotateX(1deg)]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <ResetReadyPulse ready={isReady}>
@@ -589,11 +588,18 @@ export function DashboardView() {
                         {soon ? <Badge variant="soon">Soon</Badge> : null}
                         {today ? <Badge variant="outline">Today</Badge> : null}
                       </div>
-                      <p className="truncate text-[13px] text-muted-foreground">
+                      <p className="truncate text-[13px] text-muted-foreground transition-colors group-hover/timer:text-foreground">
                         {limit.scope}
-                        {!isReady
-                          ? ` · Resets ${formatLocalDateTime(limit.nextResetAt, prefs.timezone)}`
-                          : " · Available now"}
+                        {!isReady ? (
+                          <>
+                            {" · "}
+                            <span className="transition-colors group-hover/timer:text-primary">
+                              Resets {formatLocalDateTime(limit.nextResetAt, prefs.timezone)}
+                            </span>
+                          </>
+                        ) : (
+                          " · Available now"
+                        )}
                       </p>
                     </div>
                   </div>
@@ -649,7 +655,7 @@ export function DashboardView() {
                           {togglingLimitId === limit.id ? (
                             <Loader2 className="size-3.5 animate-spin text-primary" />
                           ) : limit.alertsEnabled ? (
-                            <Bell className="size-3.5 text-primary" />
+                            <AnimatedIcon kind="bell" className="size-3.5 text-primary" />
                           ) : (
                             <BellOff className="size-3.5 text-muted-foreground" />
                           )}
@@ -673,8 +679,9 @@ export function DashboardView() {
                           variant="ghost"
                           aria-label={`Delete ${agent.name}`}
                           onClick={() => setDeleteTarget(agent)}
+                          className="text-muted-foreground hover:text-destructive"
                         >
-                          <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
+                          <AnimatedIcon kind="trash" className="size-3.5" />
                         </Button>
                       </Tooltip>
                     </div>

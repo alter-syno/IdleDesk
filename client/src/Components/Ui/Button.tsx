@@ -1,9 +1,12 @@
+"use client";
+
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { ComponentProps } from "react";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-[12px] border border-transparent bg-clip-padding text-[14px] font-medium whitespace-nowrap transition-[transform,colors] duration-150 active:scale-[0.97] disabled:active:scale-100 outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "btn-magnetic group/button relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-transparent bg-clip-padding text-[14px] font-medium whitespace-nowrap transition-[transform,colors] duration-150 active:scale-[0.97] disabled:active:scale-100 outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -39,11 +42,40 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  onPointerMove,
+  onPointerLeave,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+  function handlePointerMove(
+    event: Parameters<NonNullable<ComponentProps<typeof ButtonPrimitive>["onPointerMove"]>>[0]
+  ) {
+    onPointerMove?.(event);
+    if (event.pointerType !== "mouse") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const dx = Math.max(-3, Math.min(3, (x / Math.max(1, rect.width) - 0.5) * 6));
+    const dy = Math.max(-2, Math.min(2, (y / Math.max(1, rect.height) - 0.5) * 4));
+    event.currentTarget.style.setProperty("--btn-x", `${x}px`);
+    event.currentTarget.style.setProperty("--btn-y", `${y}px`);
+    event.currentTarget.style.setProperty("--btn-tx", `${dx}px`);
+    event.currentTarget.style.setProperty("--btn-ty", `${dy}px`);
+  }
+
+  function handlePointerLeave(
+    event: Parameters<NonNullable<ComponentProps<typeof ButtonPrimitive>["onPointerLeave"]>>[0]
+  ) {
+    onPointerLeave?.(event);
+    event.currentTarget.style.setProperty("--btn-tx", "0px");
+    event.currentTarget.style.setProperty("--btn-ty", "0px");
+  }
+
   return (
     <ButtonPrimitive
       data-slot="button"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />

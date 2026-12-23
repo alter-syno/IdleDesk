@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertCircle, Check, Copy, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Check, Download, ExternalLink, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { ReauthDialog } from "@/Components/Dialogs/ReauthDialog";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
@@ -205,8 +206,12 @@ for (const item of data.items.slice(0, 3)) {
 Script.setWidget(w);
 Script.complete();`;
 
-  function copyText(text: string, msg: string) {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  function copyText(text: string, msg: string, key = "default") {
     navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1600);
     toast.success(msg);
   }
 
@@ -286,10 +291,10 @@ Script.complete();`;
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => copyText(createdToken, "Token copied")}
+              onClick={() => copyText(createdToken, "Token copied", "token")}
             >
-              <Copy className="size-3.5" />
-              Copy
+              <AnimatedIcon kind="copy" active={copiedKey === "token"} className="size-3.5" />
+              {copiedKey === "token" ? "Copied" : "Copy"}
             </Button>
             <Button
               type="button"
@@ -348,7 +353,7 @@ Script.complete();`;
                     }
                   }}
                 >
-                  <Trash2 className="size-3.5" />
+                  <AnimatedIcon kind="trash" className="size-3.5" />
                   Revoke
                 </Button>
               </div>
@@ -494,10 +499,10 @@ Script.complete();`;
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => copyText(iframeSnippet, "Iframe snippet copied")}
+            onClick={() => copyText(iframeSnippet, "Iframe snippet copied", "iframe")}
           >
-            <Copy className="size-3.5" />
-            Copy iframe
+            <AnimatedIcon kind="copy" active={copiedKey === "iframe"} className="size-3.5" />
+            {copiedKey === "iframe" ? "Copied" : "Copy iframe"}
           </Button>
         </div>
 
@@ -510,10 +515,10 @@ Script.complete();`;
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => copyText(scriptableCode, "Scriptable code copied")}
+            onClick={() => copyText(scriptableCode, "Scriptable code copied", "scriptable")}
           >
-            <Copy className="size-3.5" />
-            Copy script
+            <AnimatedIcon kind="copy" active={copiedKey === "scriptable"} className="size-3.5" />
+            {copiedKey === "scriptable" ? "Copied" : "Copy script"}
           </Button>
         </div>
 

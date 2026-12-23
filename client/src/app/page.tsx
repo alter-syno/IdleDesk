@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { DemoResetRail } from "@/Components/Landing/DemoResetRail";
+import { ScrollTimelineDemo } from "@/Components/Landing/ScrollTimelineDemo";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
 import { Button } from "@/Components/Ui/Button";
 import { getPublicEnv } from "@/Lib/Config/Public";
@@ -89,6 +90,8 @@ export default function LandingPage() {
         </section>
 
         <DemoResetRail />
+
+        <ScrollTimelineDemo />
 
         <section className="grid items-center gap-6 rounded-[20px] border border-border bg-card p-5 sm:p-6 md:grid-cols-2">
           <div className="space-y-4">

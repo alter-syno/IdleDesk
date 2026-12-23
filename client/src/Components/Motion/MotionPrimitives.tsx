@@ -151,6 +151,7 @@ export type ActionStatus = "idle" | "loading" | "success" | "error";
 
 export function ActionButton({
   status = "idle",
+  fullWidth = false,
   children,
   className,
   disabled,
@@ -158,6 +159,7 @@ export function ActionButton({
 }: ButtonPrimitive.Props &
   VariantProps<typeof buttonVariants> & {
     status?: ActionStatus;
+    fullWidth?: boolean;
   }) {
   const reduced = useReducedMotion();
   const isError = status === "error";
@@ -166,7 +168,7 @@ export function ActionButton({
 
   return (
     <motion.div
-      className="inline-flex"
+      className={cn(fullWidth ? "flex w-full" : "inline-flex")}
       whileTap={reduced || disabled || isLoading ? undefined : { scale: 0.97 }}
       animate={isError && !reduced ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 }}
       transition={{ duration: 0.28, ease: MOTION_EASE.out }}

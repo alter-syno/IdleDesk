@@ -1,79 +1,137 @@
 "use client";
 
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { BrandMark } from "@/Components/Shell/BrandMark";
-import { Button } from "@/Components/Ui/Button";
+import { AuthShell } from "@/Components/Shell/AuthShell";
+import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 
 function VerifyEmailInner() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token") ?? "";
-  const [status, setStatus] = useState<"loading" | "ok" | "error">(token ? "loading" : "error");
-  const [message, setMessage] = useState(
-    token ? "Verifying your email..." : "Missing verification token."
+  const params = useSearchParams();
+  const token = params.get("token");
+  const { setProgress, setStatus } = useAuthDial();
+  const [state, setState] = useState<"loading" | "ok" | "error">(() =>
+    token ? "loading" : "error"
+  );
+  const [message, setMessage] = useState(() =>
+    token ? "Verifying your email address..." : "Missing verification token."
   );
 
   useEffect(() => {
     if (!token) {
+      setProgress(0.25);
+      setStatus("error");
       return;
     }
 
+    let cancelled = false;
     fetch("/api/auth/verify-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
     })
       .then(async (res) => {
-        if (res.ok) {
-          setStatus("ok");
-          setMessage("Your email has been verified. You can sign in now.");
-        } else {
-          const data = (await res.json().catch(() => null)) as {
-            error?: { message?: string };
-          } | null;
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok) {
+          setState("error");
+          setMessage(data.error || "This verification link is invalid or has expired.");
+          setProgress(0.25);
           setStatus("error");
-          setMessage(data?.error?.message ?? "Verification link is invalid or expired.");
+          return;
         }
+        setState("ok");
+        setMessage("Your email is verified. You can sign in now.");
+        setProgress(1);
+        setStatus("success");
       })
       .catch(() => {
-        setStatus("error");
-        setMessage("Could not verify email.");
+        if (!cancelled) {
+          setState("error");
+          setMessage("Verification failed. Please try again.");
+          setProgress(0.25);
+          setStatus("error");
+        }
       });
-  }, [token]);
+    return () => {
+      cancelled = true;
+    };
+  }, [token, setProgress, setStatus]);
 
   return (
-    <div className="w-full max-w-sm space-y-6">
-      <div className="text-center">
-        <Link href="/" className="inline-flex justify-center">
-          <BrandMark />
-        </Link>
-      </div>
-      <div className="rounded-lg border border-border bg-card p-6 text-center space-y-4">
-        <h1 className="text-lg font-semibold">Email verification</h1>
-        <p
-          className={`text-sm ${status === "error" ? "text-destructive" : "text-muted-foreground"}`}
-        >
-          {message}
-        </p>
-        {status !== "loading" ? (
-          <Link href="/sign-in" className="inline-flex">
-            <Button>Go to sign in</Button>
+    <div className="w-full space-y-5">
+      {state === "loading" && (
+        <>
+          <div className="inline-flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Loader2 className="size-5 animate-spin" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+              Verifying email
+            </h1>
+            <p className="text-[14px] text-muted-foreground">{message}</p>
+          </div>
+        </>
+      )}
+
+      {state === "ok" && (
+        <>
+          <div className="inline-flex size-10 items-center justify-center rounded-full bg-ready/15 text-ready">
+            <CheckCircle2 className="size-5" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+              Email verified
+            </h1>
+            <p className="text-[14px] text-muted-foreground">{message}</p>
+          </div>
+          <Link
+            href="/sign-in"
+            className="inline-flex h-10 items-center justify-center rounded-[12px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Continue to sign in
           </Link>
-        ) : null}
-      </div>
+        </>
+      )}
+
+      {state === "error" && (
+        <>
+          <div className="inline-flex size-10 items-center justify-center rounded-full bg-destructive/15 text-destructive">
+            <AlertCircle className="size-5" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+              Verification link expired
+            </h1>
+            <p className="text-[14px] text-muted-foreground">{message}</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/sign-up"
+              className="inline-flex h-10 items-center justify-center rounded-[12px] bg-primary px-4 text-[14px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Create a new account
+            </Link>
+            <Link
+              href="/sign-in"
+              className="inline-flex h-10 items-center justify-center rounded-[12px] border border-border px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-secondary"
+            >
+              Sign in
+            </Link>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 export default function VerifyEmailPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <Suspense
-        fallback={<div className="h-40 w-full max-w-sm animate-pulse rounded-lg bg-muted/40" />}
-      >
+    <AuthShell>
+      <Suspense fallback={<div className="h-52 w-full animate-pulse rounded-[16px] bg-muted/40" />}>
         <VerifyEmailInner />
       </Suspense>
-    </div>
+    </AuthShell>
   );
 }

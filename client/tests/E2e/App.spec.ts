@@ -272,7 +272,6 @@ test("SEO metadata, OG images, brand visuals, sitemap, and robots return 200 whi
   const assetPaths = [
     "/brand/idledesk-icon.png",
     "/brand/home-hero.png",
-    "/brand/auth-visual.png",
     "/brand/icon-192.png",
     "/og/og-home.png",
     "/og/og-sign-in.png",

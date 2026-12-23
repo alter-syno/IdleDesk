@@ -128,4 +128,42 @@
     -webkit-user-drag: none;
     -webkit-touch-callout: none;
   }
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    box-shadow: 0 0 0 1000px var(--background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .btn-magnetic {
+    transform: translate3d(var(--btn-tx, 0px), var(--btn-ty, 0px), 0);
+  }
+  .btn-magnetic::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      90px circle at var(--btn-x, 50%) var(--btn-y, 50%),
+      color-mix(in oklab, currentColor 12%, transparent),
+      transparent 70%
+    );
+    transition: opacity 150ms ease-out;
+  }
+  .btn-magnetic:hover::before {
+    opacity: 1;
+  }
 }

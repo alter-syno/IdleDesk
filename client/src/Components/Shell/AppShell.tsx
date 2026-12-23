@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompleteProfileModal } from "@/Components/Dialogs/CompleteProfileModal";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { PageTransition, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { CommandMenu } from "@/Components/Shell/CommandMenu";
@@ -468,7 +469,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
                   onClick={() => setNotifOpen((prev) => !prev)}
                   className="relative inline-flex size-8 items-center justify-center rounded-[12px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Bell className="size-4" />
+                  <AnimatedIcon kind="bell" active={unreadCount > 0} className="size-4" />
                   {unreadCount > 0 ? (
                     <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
                   ) : null}
