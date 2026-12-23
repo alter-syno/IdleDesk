@@ -218,7 +218,12 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
           >
             <ArrowLeft className="size-4" />
           </Link>
-          <AgentLogo name={agent.name} logoUrl={agent.logoUrl} size="lg" />
+          <AgentLogo
+            name={agent.name}
+            logoUrl={agent.logoUrl}
+            presetKey={agent.presetKey}
+            size="lg"
+          />
           <div>
             <h1 className="text-xl font-semibold tracking-tight">{agent.name}</h1>
             <p className="text-xs text-muted-foreground">

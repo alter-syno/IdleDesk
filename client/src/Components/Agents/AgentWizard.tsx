@@ -369,7 +369,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                             />
                           ) : null}
                           <span className="relative z-10 flex items-center gap-3">
-                            <AgentLogo name={preset.label} logoUrl={preset.logoUrl} size="sm" />
+                            <AgentLogo
+                              name={preset.label}
+                              logoUrl={preset.logoUrl}
+                              presetKey={preset.key}
+                              size="sm"
+                            />
                             <span className="text-sm font-medium">{preset.label}</span>
                           </span>
                         </button>
@@ -438,7 +443,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
                 <div className="space-y-2">
                   <Label>Logo</Label>
                   <div className="flex items-center gap-3">
-                    <AgentLogo name={name || "A"} logoUrl={logoUrl} size="lg" />
+                    <AgentLogo
+                      name={name || "A"}
+                      logoUrl={logoUrl}
+                      presetKey={presetKey}
+                      size="lg"
+                    />
                     {cloudinaryEnabled ? (
                       <>
                         <input

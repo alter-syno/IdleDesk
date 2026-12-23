@@ -47,7 +47,12 @@ function getInitials(name: string): string {
 }
 
 export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: AgentLogoProps) {
-  if (logoUrl) {
+  const key = resolvePresetKey(name, presetKey);
+  const presetSrc = PRESET_FILES[key];
+  const hasCustomUpload =
+    Boolean(logoUrl) && !logoUrl?.startsWith("/agents/") && !logoUrl?.startsWith("/Icons/");
+
+  if (hasCustomUpload && logoUrl && key === "custom") {
     return (
       <img
         src={logoUrl}
@@ -61,9 +66,6 @@ export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: 
     );
   }
 
-  const key = resolvePresetKey(name, presetKey);
-  const presetSrc = PRESET_FILES[key];
-
   if (presetSrc) {
     return (
       <span
@@ -76,9 +78,27 @@ export function AgentLogo({ name, logoUrl, presetKey, size = "md", className }: 
         <img
           src={presetSrc}
           alt={name}
-          className={cn("object-contain dark:invert", IMG_SIZE_CLASSES[size])}
+          className={cn(
+            "object-contain",
+            key !== "claude-code" && "dark:invert",
+            IMG_SIZE_CLASSES[size]
+          )}
         />
       </span>
+    );
+  }
+
+  if (logoUrl) {
+    return (
+      <img
+        src={logoUrl}
+        alt={name}
+        className={cn(
+          "shrink-0 rounded-[8px] border border-border object-cover bg-background",
+          SIZE_CLASSES[size],
+          className
+        )}
+      />
     );
   }
 

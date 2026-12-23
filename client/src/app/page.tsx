@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { DemoResetRail } from "@/Components/Landing/DemoResetRail";
+import { LandingStorySections } from "@/Components/Landing/LandingStorySections";
 import { ScrollTimelineDemo } from "@/Components/Landing/ScrollTimelineDemo";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
 import { Button } from "@/Components/Ui/Button";
@@ -50,7 +51,7 @@ export default function LandingPage() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -78,8 +79,8 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-10 sm:px-6">
-        <section className="max-w-2xl space-y-3">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+        <section className="max-w-2xl space-y-2.5">
           <h1 className="text-[28px] font-semibold tracking-tight sm:text-[40px] sm:leading-[1.12]">
             Know when your AI coding limits reset.
           </h1>
@@ -93,66 +94,7 @@ export default function LandingPage() {
 
         <ScrollTimelineDemo />
 
-        <section className="grid items-center gap-6 rounded-[20px] border border-border bg-card p-5 sm:p-6 md:grid-cols-2">
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <h2 className="text-[16px] font-semibold">Alerts before you stall</h2>
-              <p className="text-[14px] text-muted-foreground">
-                Get in-app and email reminders when a quota resets today, soon, or is ready
-                again—with quiet hours and one-click unsubscribe.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <h2 className="text-[16px] font-semibold">Embeddable timer widget</h2>
-              <p className="text-[14px] text-muted-foreground">
-                Create a read-only widget token and drop a live countdown iframe into Notion, a
-                dashboard, or your phone home screen.
-              </p>
-            </div>
-          </div>
-          <div className="overflow-hidden rounded-[12px] border border-border bg-secondary/40">
-            <Image
-              src="/brand/home-hero.png"
-              alt="IdleDesk reset rail workspace showing live agent cooldown timers"
-              width={1600}
-              height={1000}
-              className="h-auto w-full object-cover"
-            />
-          </div>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-[16px] font-semibold">How AI coding limits reset</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Link
-              href="/guides/claude-code-limits"
-              className="rounded-[16px] border border-border bg-card p-4 transition-colors hover:bg-secondary/50"
-            >
-              <h3 className="text-[14px] font-semibold">Claude Code limits</h3>
-              <p className="mt-1 text-[13px] text-muted-foreground">
-                Rolling 5-hour session windows, fixed weekly caps, and Pro vs. Max multipliers.
-              </p>
-            </Link>
-            <Link
-              href="/guides/cursor-limits"
-              className="rounded-[16px] border border-border bg-card p-4 transition-colors hover:bg-secondary/50"
-            >
-              <h3 className="text-[14px] font-semibold">Cursor limits</h3>
-              <p className="mt-1 text-[13px] text-muted-foreground">
-                Compute usage pools, Pro and Ultra tiers, and monthly billing-cycle resets.
-              </p>
-            </Link>
-            <Link
-              href="/guides/antigravity-limits"
-              className="rounded-[16px] border border-border bg-card p-4 transition-colors hover:bg-secondary/50"
-            >
-              <h3 className="text-[14px] font-semibold">Antigravity limits</h3>
-              <p className="mt-1 text-[13px] text-muted-foreground">
-                Free weekly Gemini quotas vs. Google AI Pro and Ultra 5-hour and weekly pools.
-              </p>
-            </Link>
-          </div>
-        </section>
+        <LandingStorySections />
 
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-border bg-secondary/50 px-6 py-5">
           <div>
