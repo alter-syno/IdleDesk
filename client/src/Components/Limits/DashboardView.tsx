@@ -4,7 +4,7 @@ import { MoreVertical } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
@@ -103,23 +103,38 @@ export function DashboardView() {
   const [selectedTimerId, setSelectedTimerId] = useState<string | null>(null);
   const [openKebabId, setOpenKebabId] = useState<string | null>(null);
   const [windowMenuOpen, setWindowMenuOpen] = useState(false);
+  const [upNextMenuOpen, setUpNextMenuOpen] = useState(false);
+  const windowMenuRef = useRef<HTMLDivElement | null>(null);
+  const upNextMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!openKebabId && !windowMenuOpen) return;
-    const close = () => {
-      setOpenKebabId(null);
-      setWindowMenuOpen(false);
+    if (!openKebabId && !windowMenuOpen && !upNextMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (windowMenuOpen && windowMenuRef.current && target && !windowMenuRef.current.contains(target)) {
+        setWindowMenuOpen(false);
+      }
+      if (upNextMenuOpen && upNextMenuRef.current && target && !upNextMenuRef.current.contains(target)) {
+        setUpNextMenuOpen(false);
+      }
+      if (openKebabId && !(target instanceof Element && target.closest("[data-kebab-menu]"))) {
+        setOpenKebabId(null);
+      }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        setOpenKebabId(null);
+        setWindowMenuOpen(false);
+        setUpNextMenuOpen(false);
+      }
     };
-    document.addEventListener("pointerdown", close);
+    document.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [openKebabId, windowMenuOpen]);
+  }, [openKebabId, windowMenuOpen, upNextMenuOpen]);
 
   const loadHistory = useCallback(async (days: 7 | 30) => {
     try {
@@ -636,36 +651,7 @@ export function DashboardView() {
                   </div>
                 </CountdownGauge>
 
-                <div className="space-y-2">
-                  {heroIsReady ? (
-                    selectedEntry.limit.type === "FIVE_HOUR" ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={heroUnavailable}
-                        className="h-10 w-full text-[13px] sm:h-8 sm:w-auto"
-                        onClick={() => setStartTarget(selectedEntry)}
-                      >
-                        <AnimatedIcon kind="flame" className="size-4 text-soon" />
-                        {heroUnavailable ? "Unavailable (blocked)" : "I hit my limit"}
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-10 w-full text-[13px] sm:h-8 sm:w-auto"
-                        onClick={() => {
-                          setFixedHitTarget(selectedEntry);
-                          setFixedResetValue(defaultFixedResetInput(selectedEntry.limit));
-                        }}
-                      >
-                        <AnimatedIcon kind="flame" className="size-4 text-soon" />I hit my limit
-                      </Button>
-                    )
-                  ) : null}
-
+                <div className="space-y-2.5">
                   <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                     <Button
                       type="button"
@@ -685,10 +671,7 @@ export function DashboardView() {
                       </span>
                     </Button>
 
-                    <div
-                      className="relative min-w-0"
-                      onPointerDown={(e) => e.stopPropagation()}
-                    >
+                    <div ref={windowMenuRef} className="relative min-w-0">
                       <Button
                         type="button"
                         size="sm"
@@ -696,7 +679,10 @@ export function DashboardView() {
                         aria-expanded={windowMenuOpen}
                         aria-haspopup="menu"
                         className="h-9 w-full min-w-0 justify-between gap-1 px-2 text-[12px] sm:h-8 sm:w-auto sm:px-3 sm:text-[13px]"
-                        onClick={() => setWindowMenuOpen((prev) => !prev)}
+                        onClick={() => {
+                          setUpNextMenuOpen(false);
+                          setWindowMenuOpen((prev) => !prev);
+                        }}
                       >
                         <span className="truncate">
                           {formatLimitTypeLabel(selectedEntry.limit.type)}
@@ -713,7 +699,7 @@ export function DashboardView() {
                             initial="initial"
                             animate="animate"
                             exit="exit"
-                            className="absolute top-10 left-0 z-40 w-56 overflow-hidden rounded-[12px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                            className="absolute top-10 left-0 z-50 w-60 overflow-hidden rounded-[12px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
                           >
                             <p className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                               {selectedEntry.agent.name} windows
@@ -732,7 +718,8 @@ export function DashboardView() {
                                   key={lim.id}
                                   type="button"
                                   role="menuitem"
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     setSelectedTimerId(lim.id);
                                     setWindowMenuOpen(false);
                                   }}
@@ -787,31 +774,145 @@ export function DashboardView() {
                       </Button>
                     </Link>
                   </div>
-                </div>
-              </div>
-            ) : null}
 
-            {upNextChips.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 sm:gap-2">
-                <span className="hidden text-[12px] text-muted-foreground sm:inline">Up next:</span>
-                {upNextChips.map((chip) => (
-                  <button
-                    key={chip.limit.id}
-                    type="button"
-                    onClick={() => setSelectedTimerId(chip.limit.id)}
-                    className="inline-flex min-h-[24px] max-w-full items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-2.5 py-0.5 text-[12px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <AgentLogo
-                      name={chip.agent.name}
-                      logoUrl={chip.agent.logoUrl}
-                      presetKey={chip.agent.presetKey}
-                      size="sm"
-                    />
-                    <span className="truncate font-medium text-foreground">
-                      {chip.agent.name} · {chip.limit.scope} · {formatLimitTypeLabel(chip.limit.type)}
-                    </span>
-                  </button>
-                ))}
+                  <div className="flex flex-nowrap items-center gap-2 pt-0.5">
+                    {allTimers.length > 0 ? (
+                      <div ref={upNextMenuRef} className="relative min-w-0 flex-1 sm:max-w-[260px]">
+                        {(() => {
+                          const nextPreview = upNextChips[0] ?? selectedEntry;
+                          return (
+                            <button
+                              type="button"
+                              aria-expanded={upNextMenuOpen}
+                              aria-haspopup="menu"
+                              onClick={() => {
+                                setWindowMenuOpen(false);
+                                setUpNextMenuOpen((prev) => !prev);
+                              }}
+                              className="flex h-8 w-full min-w-0 items-center justify-between gap-1.5 rounded-[10px] border border-border bg-secondary/50 px-2.5 text-left text-[12px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <AgentLogo
+                                  name={nextPreview.agent.name}
+                                  logoUrl={nextPreview.agent.logoUrl}
+                                  presetKey={nextPreview.agent.presetKey}
+                                  size="sm"
+                                />
+                                <span className="truncate font-medium text-foreground">
+                                  Up next: {nextPreview.agent.name} · {nextPreview.limit.scope}
+                                </span>
+                              </span>
+                              <AnimatedIcon
+                                kind="chevron-down"
+                                className="size-3.5 shrink-0 text-muted-foreground"
+                              />
+                            </button>
+                          );
+                        })()}
+
+                        <AnimatePresence>
+                          {upNextMenuOpen ? (
+                            <motion.div
+                              role="menu"
+                              aria-label="Select agent timer"
+                              variants={POPOVER_VARIANTS}
+                              initial="initial"
+                              animate="animate"
+                              exit="exit"
+                              className="absolute top-9 left-0 z-50 max-h-64 w-72 max-w-[calc(100vw-2.5rem)] overflow-y-auto rounded-[12px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                            >
+                              <p className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                                Switch timer ({allTimers.length})
+                              </p>
+                              {allTimers.map(({ agent, limit }) => {
+                                const rMs = limit.nextResetAt
+                                  ? new Date(limit.nextResetAt).getTime()
+                                  : null;
+                                const isLimReady =
+                                  limit.status === "READY" || !rMs || rMs <= nowMs;
+                                const isLimBlocked =
+                                  isLimReady && Boolean(getBlockingCap(agent, limit));
+                                const isSel = limit.id === selectedEntry.limit.id;
+                                return (
+                                  <button
+                                    key={limit.id}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedTimerId(limit.id);
+                                      setUpNextMenuOpen(false);
+                                    }}
+                                    className={cn(
+                                      "flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-[12px] transition-colors hover:bg-secondary",
+                                      isSel && "bg-primary/10 font-medium text-primary"
+                                    )}
+                                  >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <AgentLogo
+                                        name={agent.name}
+                                        logoUrl={agent.logoUrl}
+                                        presetKey={agent.presetKey}
+                                        size="sm"
+                                      />
+                                      <span className="min-w-0 truncate">
+                                        {agent.name} · {limit.scope} (
+                                        {formatLimitTypeLabel(limit.type)})
+                                      </span>
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "shrink-0 text-[11px]",
+                                        isLimBlocked
+                                          ? "text-soon"
+                                          : isLimReady
+                                            ? "text-ready"
+                                            : "text-muted-foreground"
+                                      )}
+                                    >
+                                      {isLimBlocked
+                                        ? "Blocked"
+                                        : isLimReady
+                                          ? "Ready"
+                                          : formatCountdownNoSeconds(limit.nextResetAt, nowMs)}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </motion.div>
+                          ) : null}
+                        </AnimatePresence>
+                      </div>
+                    ) : null}
+
+                    {selectedEntry.limit.type === "FIVE_HOUR" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!heroIsReady || heroUnavailable}
+                        className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
+                        onClick={() => setStartTarget(selectedEntry)}
+                      >
+                        <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
+                        {heroUnavailable ? "Blocked" : "I hit my limit"}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
+                        onClick={() => {
+                          setFixedHitTarget(selectedEntry);
+                          setFixedResetValue(defaultFixedResetInput(selectedEntry.limit));
+                        }}
+                      >
+                        <AnimatedIcon kind="flame" className="size-3.5 text-soon" />I hit my limit
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
             ) : null}
           </div>
@@ -924,7 +1025,7 @@ export function DashboardView() {
             </span>
           </div>
 
-          <AnimatedList className="divide-y divide-border rounded-[var(--mobile-card-radius)] border border-border bg-card overflow-hidden sm:rounded-[20px]">
+          <AnimatedList className="divide-y divide-border rounded-[var(--mobile-card-radius)] border border-border bg-card overflow-visible sm:rounded-[20px]">
             {allTimers.map(({ agent, limit }) => {
               const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
               const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
@@ -1062,13 +1163,13 @@ export function DashboardView() {
                             variant="ghost"
                             disabled={Boolean(blockedByHigherCap)}
                             aria-label="Start 5-hour window"
-                            className="size-9 sm:size-7"
+                            className="size-7"
                             onClick={() => setStartTarget({ agent, limit })}
                           >
                             <AnimatedIcon
                               kind="play"
                               className={cn(
-                                "size-4 sm:size-3.5",
+                                "size-3.5",
                                 blockedByHigherCap ? "text-muted-foreground/50" : "text-ready"
                               )}
                             />
@@ -1082,49 +1183,23 @@ export function DashboardView() {
                           variant="ghost"
                           disabled={togglingLimitId === limit.id}
                           aria-label={limit.alertsEnabled ? "Mute alerts" : "Enable alerts"}
-                          className="size-9 sm:size-7"
+                          className="size-7"
                           onClick={() => handleToggleAlerts(agent, limit)}
                         >
                           {togglingLimitId === limit.id ? (
-                            <AnimatedIcon kind="loader" active className="size-4 text-primary sm:size-3.5" />
+                            <AnimatedIcon kind="loader" active className="size-3.5 text-primary" />
                           ) : limit.alertsEnabled ? (
-                            <AnimatedIcon kind="bell" className="size-4 text-primary sm:size-3.5" />
+                            <AnimatedIcon kind="bell" className="size-3.5 text-primary" />
                           ) : (
                             <AnimatedIcon
                               kind="bell-off"
-                              className="size-4 text-muted-foreground sm:size-3.5"
+                              className="size-3.5 text-muted-foreground"
                             />
                           )}
                         </Button>
                       </Tooltip>
 
-                      <Tooltip content={`Edit ${agent.name}`}>
-                        <Link
-                          href={`/agents/${agent.id}`}
-                          aria-label={`Edit ${agent.name}`}
-                          className="hidden size-7 items-center justify-center rounded-[8px] text-secondary-foreground transition-colors hover:bg-secondary sm:inline-flex"
-                        >
-                          <AnimatedIcon kind="edit" className="size-3.5" />
-                        </Link>
-                      </Tooltip>
-
-                      <Tooltip content={`Delete ${agent.name}`}>
-                        <Button
-                          type="button"
-                          size="icon-xs"
-                          variant="ghost"
-                          aria-label={`Delete ${agent.name}`}
-                          onClick={() => setDeleteTarget(agent)}
-                          className="hidden size-7 text-muted-foreground hover:text-destructive sm:inline-flex"
-                        >
-                          <AnimatedIcon kind="trash" className="size-3.5" />
-                        </Button>
-                      </Tooltip>
-
-                      <div
-                        className="relative sm:hidden"
-                        onPointerDown={(e) => e.stopPropagation()}
-                      >
+                      <div className="relative" data-kebab-menu>
                         <Button
                           type="button"
                           size="icon-xs"
@@ -1132,12 +1207,13 @@ export function DashboardView() {
                           aria-label={`More actions for ${agent.name}`}
                           aria-expanded={openKebabId === limit.id}
                           aria-haspopup="menu"
-                          className="size-9"
-                          onClick={() =>
-                            setOpenKebabId((prev) => (prev === limit.id ? null : limit.id))
-                          }
+                          className="size-7"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenKebabId((prev) => (prev === limit.id ? null : limit.id));
+                          }}
                         >
-                          <MoreVertical className="size-4" />
+                          <MoreVertical className="size-3.5" />
                         </Button>
 
                         <AnimatePresence>
@@ -1149,7 +1225,7 @@ export function DashboardView() {
                               initial="initial"
                               animate="animate"
                               exit="exit"
-                              className="absolute right-0 bottom-10 z-40 w-36 overflow-hidden rounded-[12px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                              className="absolute right-0 bottom-8 z-50 w-36 overflow-hidden rounded-[12px] border border-border bg-popover p-1 text-popover-foreground shadow-lg"
                             >
                               <Link
                                 href={`/agents/${agent.id}`}
