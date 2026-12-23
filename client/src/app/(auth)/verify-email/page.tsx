@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
-import { AuthShell } from "@/Components/Shell/AuthShell";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 
 function VerifyEmailInner() {
@@ -128,10 +127,8 @@ function VerifyEmailInner() {
 
 export default function VerifyEmailPage() {
   return (
-    <AuthShell>
-      <Suspense fallback={<div className="h-52 w-full animate-pulse rounded-[16px] bg-muted/40" />}>
-        <VerifyEmailInner />
-      </Suspense>
-    </AuthShell>
+    <Suspense fallback={<div className="h-52 w-full animate-pulse rounded-[16px] bg-muted/40" />}>
+      <VerifyEmailInner />
+    </Suspense>
   );
 }

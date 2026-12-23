@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
+import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import { formatCountdown, formatLimitTypeLabel } from "@/Lib/Limits/Format";
 import type { PublicWidget } from "@/Types/Contract";
 
@@ -94,7 +95,11 @@ export function EmbedLiveWidget({
                     item.status === "READY" ? "text-[#22c55e]" : ""
                   }`}
                 >
-                  {item.status === "READY" ? "Ready" : formatCountdown(item.nextResetAt, nowMs)}
+                  {item.status === "READY" ? (
+                    "Ready"
+                  ) : (
+                    <RollingNumber text={formatCountdown(item.nextResetAt, nowMs)} />
+                  )}
                 </span>
               </div>
             ))}

@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useMemo, useState } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ResetReadyPulse, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
+import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import { Badge } from "@/Components/Ui/Badge";
 import { Tooltip } from "@/Components/Ui/Tooltip";
 import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/Lib/Motion";
@@ -22,6 +23,7 @@ interface ResetRailProps {
   soonMinutes: Preferences["soonMinutes"];
   viewMode?: "FIVE_HOUR" | "WEEKLY";
   onViewModeChange?: (mode: "FIVE_HOUR" | "WEEKLY") => void;
+  selectedLimitId?: string | null;
   onSelectLimit?: (target: RailTarget) => void;
   title?: string;
 }
@@ -52,6 +54,7 @@ export function ResetRail({
   timezone,
   viewMode: controlledViewMode,
   onViewModeChange,
+  selectedLimitId,
   onSelectLimit,
   title = "Reset rail",
 }: ResetRailProps) {
@@ -252,7 +255,11 @@ export function ResetRail({
                                       }
                                 }
                                 style={{ width: `${widthPct}%`, transformOrigin: "left center" }}
-                                className={`absolute inset-y-0 left-0 flex items-center justify-between gap-2 px-3 text-left text-[13px] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${barClass}`}
+                                className={`absolute inset-y-0 left-0 flex items-center justify-between gap-2 px-3 text-left text-[13px] transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${barClass} ${
+                                  selectedLimitId === limit.id
+                                    ? "ring-1 ring-inset ring-primary"
+                                    : ""
+                                }`}
                               >
                                 <span className="truncate font-medium">
                                   {limit.scope} ·{" "}
@@ -261,7 +268,7 @@ export function ResetRail({
                                   </span>
                                 </span>
                                 <span className="shrink-0 font-semibold tabular-nums">
-                                  {formatCountdown(limit.nextResetAt, nowMs)}
+                                  <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
                                 </span>
                               </motion.button>
                             </Tooltip>
@@ -289,7 +296,11 @@ export function ResetRail({
                     key={limit.id}
                     type="button"
                     onClick={() => onSelectLimit?.({ agent, limit })}
-                    className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-border bg-secondary/50 px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                    className={`flex w-full items-center justify-between gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors hover:bg-secondary ${
+                      selectedLimitId === limit.id
+                        ? "border-primary bg-primary/10"
+                        : "border-border bg-secondary/50"
+                    }`}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <AgentLogo
@@ -311,7 +322,7 @@ export function ResetRail({
                       <span
                         className={`shrink-0 text-[13px] font-semibold tabular-nums ${textClass}`}
                       >
-                        {formatCountdown(limit.nextResetAt, nowMs)}
+                        <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
                       </span>
                     )}
                   </button>

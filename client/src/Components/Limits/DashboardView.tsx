@@ -10,12 +10,14 @@ import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { DashboardCharts } from "@/Components/Limits/DashboardCharts";
 import { ResetRail, type RailTarget } from "@/Components/Limits/ResetRail";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { CountdownGauge } from "@/Components/Motion/CountdownGauge";
 import {
   AnimatedList,
   AnimatedListItem,
   PageReveal,
   ResetReadyPulse,
 } from "@/Components/Motion/MotionPrimitives";
+import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import { ResetDial } from "@/Components/Shell/ResetDial";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
@@ -96,7 +98,7 @@ export function DashboardView() {
   const [togglingLimitId, setTogglingLimitId] = useState<string | null>(null);
   const [historyDays, setHistoryDays] = useState<7 | 30>(30);
   const [analytics, setAnalytics] = useState<HistoryAnalytics | null>(null);
-  const [highlightedLimitId, setHighlightedLimitId] = useState<string | null>(null);
+  const [selectedTimerId, setSelectedTimerId] = useState<string | null>(null);
 
   const loadHistory = useCallback(async (days: 7 | 30) => {
     try {
@@ -342,6 +344,8 @@ export function DashboardView() {
       toast.success(`Updated ${fixedHitTarget.agent.name} ${fixedHitTarget.limit.scope} reset`);
       setConfirmFixedOpen(false);
       setFixedHitTarget(null);
+      void loadHistory(historyDays);
+      window.dispatchEvent(new CustomEvent("idledesk:notifications-updated"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update reset time");
     } finally {
@@ -362,6 +366,7 @@ export function DashboardView() {
   }
 
   function handleRailSelect(target: RailTarget) {
+    setSelectedTimerId(target.limit.id);
     const isReady =
       target.limit.status === "READY" ||
       !target.limit.nextResetAt ||
@@ -370,7 +375,6 @@ export function DashboardView() {
       setStartTarget(target);
       return;
     }
-    router.push(`/agents/${encodeURIComponent(target.agent.id)}`);
   }
 
   if (!loading && error) {
@@ -430,36 +434,41 @@ export function DashboardView() {
   }
 
   const allTimers = [...readyItems, ...coolingItems];
-  const fiveHourTimers = allTimers.filter((item) => item.limit.type === "FIVE_HOUR");
-  const fixedTimers = allTimers.filter(
-    (item) => item.limit.type === "WEEKLY" || item.limit.type === "MONTHLY"
+  const defaultEntry = coolingItems[0] ?? readyItems[0] ?? null;
+  const selectedEntry =
+    (selectedTimerId ? allTimers.find((t) => t.limit.id === selectedTimerId) : null) ??
+    defaultEntry;
+  const isCustomSelection = Boolean(
+    selectedEntry && defaultEntry && selectedEntry.limit.id !== defaultEntry.limit.id
   );
-  const nextReadyFiveHour = readyItems.find((item) => item.limit.type === "FIVE_HOUR") ?? null;
-  const nextReadyFixed =
-    readyItems.find((item) => item.limit.type === "WEEKLY" || item.limit.type === "MONTHLY") ??
-    null;
-  const nextUp = coolingItems[0] ?? null;
-  const readyAction =
-    railMode === "FIVE_HOUR"
-      ? nextReadyFiveHour
-        ? {
-            label: "I hit my limit",
-            tip: `Start ${nextReadyFiveHour.agent.name} (${nextReadyFiveHour.limit.scope}) 5-hour cooldown`,
-            onClick: () => setStartTarget(nextReadyFiveHour),
-          }
-        : null
-      : nextReadyFixed
-        ? {
-            label: "I hit my limit",
-            tip: `Set ${nextReadyFixed.agent.name} (${nextReadyFixed.limit.scope}) ${formatLimitTypeLabel(
-              nextReadyFixed.limit.type
-            ).toLowerCase()} reset time`,
-            onClick: () => {
-              setFixedHitTarget(nextReadyFixed);
-              setFixedResetValue(defaultFixedResetInput(nextReadyFixed.limit));
-            },
-          }
-        : null;
+
+  const upNextChips = coolingItems
+    .filter((c) => c.limit.id !== selectedEntry?.limit.id)
+    .slice(0, 2);
+
+  function getSpanMs(limit: Limit): number {
+    if (limit.type === "FIVE_HOUR") return (limit.windowMinutes ?? 300) * 60_000;
+    if (limit.type === "WEEKLY") return 7 * 24 * 60 * 60 * 1000;
+    return 30 * 24 * 60 * 60 * 1000;
+  }
+
+  const heroResetMs = selectedEntry?.limit.nextResetAt
+    ? new Date(selectedEntry.limit.nextResetAt).getTime()
+    : null;
+  const heroIsReady =
+    !selectedEntry ||
+    selectedEntry.limit.status === "READY" ||
+    !heroResetMs ||
+    heroResetMs <= nowMs;
+  const heroRemainingMs = heroResetMs && !heroIsReady ? Math.max(0, heroResetMs - nowMs) : 0;
+  const heroSpanMs = selectedEntry ? getSpanMs(selectedEntry.limit) : 5 * 3600_000;
+  const heroRemainingRatio = heroIsReady
+    ? 0
+    : Math.max(0, Math.min(1, heroRemainingMs / heroSpanMs));
+  const heroElapsedPct = heroIsReady
+    ? 100
+    : Math.max(0, Math.min(100, (1 - heroRemainingRatio) * 100));
+  const heroSoon = Boolean(selectedEntry) && !heroIsReady && heroRemainingMs <= 30 * 60_000;
 
   const lockout7dMins = analytics?.totalLockoutMinutes7d ?? 0;
   const lockout7dLabel =
@@ -470,53 +479,162 @@ export function DashboardView() {
   return (
     <PageReveal loading={loading} skeleton={<DashboardSkeleton />} className="space-y-6">
       <section className="flex flex-col items-center justify-between gap-6 rounded-[20px] border border-border bg-card p-5 sm:p-6 lg:flex-row">
-        <div className="w-full space-y-4 lg:max-w-xl">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
-              <Tooltip content="Track 5-hour rolling windows and fixed weekly/monthly reset schedules in one view.">
-                <AnimatedIcon kind="info" className="size-4 text-muted-foreground" />
-              </Tooltip>
-            </div>
-            <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
-          </div>
-
-          {nextUp ? (
-            <div className="rounded-[14px] border border-border bg-secondary/40 px-4 py-3">
-              <p className="text-[12px] font-medium text-muted-foreground">
-                Frees up next · {nextUp.agent.name} ({nextUp.limit.scope})
-              </p>
-              <p className="mt-0.5 font-mono text-[28px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[32px]">
-                {formatCountdown(nextUp.limit.nextResetAt, nowMs)}
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-[14px] border border-border bg-secondary/40 px-4 py-3">
-              <p className="text-[12px] font-medium text-ready">All tracked limits ready</p>
-              <p className="mt-0.5 text-[14px] text-muted-foreground">
-                No agents are currently cooling down.
-              </p>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            {readyAction ? (
-              <Tooltip content={readyAction.tip}>
-                <Button type="button" size="sm" variant="outline" onClick={readyAction.onClick}>
-                  <AnimatedIcon kind="flame" className="size-4 text-soon" />
-                  {readyAction.label}
-                </Button>
-              </Tooltip>
+        <div className="w-full space-y-5 lg:max-w-xl">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-[22px] font-semibold tracking-tight">Dashboard</h1>
+            {isCustomSelection && defaultEntry ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setSelectedTimerId(defaultEntry.limit.id)}
+              >
+                <AnimatedIcon kind="arrow-left" className="size-3" />
+                Back to next
+              </Button>
             ) : null}
-            <Tooltip content="Press N anywhere to add a new timer">
-              <Link href="/agents/new">
-                <Button size="sm">
-                  <AnimatedIcon kind="plus" className="size-4" />
-                  Add timer
-                </Button>
-              </Link>
-            </Tooltip>
           </div>
+
+          {selectedEntry ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <AgentLogo
+                  name={selectedEntry.agent.name}
+                  logoUrl={selectedEntry.agent.logoUrl}
+                  presetKey={selectedEntry.agent.presetKey}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[16px] font-semibold text-foreground">
+                      {selectedEntry.agent.name}
+                    </span>
+                    <Badge>{formatLimitTypeLabel(selectedEntry.limit.type)}</Badge>
+                    <Badge variant={heroIsReady ? "ready" : heroSoon ? "soon" : "outline"}>
+                      {heroIsReady ? "Ready" : heroSoon ? "Soon" : "Cooling"}
+                    </Badge>
+                  </div>
+                  <p className="text-[13px] text-muted-foreground">
+                    {selectedEntry.limit.scope}
+                    {!heroIsReady
+                      ? ` · Resets ${formatLocalDateTime(selectedEntry.limit.nextResetAt, prefs.timezone)}`
+                      : " · Available now"}
+                  </p>
+                </div>
+              </div>
+
+              <CountdownGauge
+                remainingRatio={heroRemainingRatio}
+                isSoon={heroSoon}
+                isReady={heroIsReady}
+                size="hero"
+                className="w-full"
+              >
+                <div className="space-y-2">
+                  <p className="font-mono text-[30px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[40px]">
+                    <RollingNumber
+                      text={
+                        heroIsReady
+                          ? "Ready now"
+                          : formatCountdown(selectedEntry.limit.nextResetAt, nowMs)
+                      }
+                    />
+                  </p>
+                  <div className="h-1.5 w-44 max-w-full overflow-hidden rounded-full bg-secondary sm:w-56">
+                    <motion.div
+                      className={cn(
+                        "h-full rounded-full",
+                        heroIsReady ? "bg-ready" : heroSoon ? "bg-soon" : "bg-primary"
+                      )}
+                      animate={{ width: `${heroElapsedPct}%` }}
+                      transition={{ duration: 0.35, ease: MOTION_EASE.out }}
+                    />
+                  </div>
+                </div>
+              </CountdownGauge>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {heroIsReady ? (
+                  selectedEntry.limit.type === "FIVE_HOUR" ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setStartTarget(selectedEntry)}
+                    >
+                      <AnimatedIcon kind="flame" className="size-4 text-soon" />I hit my limit
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setFixedHitTarget(selectedEntry);
+                        setFixedResetValue(defaultFixedResetInput(selectedEntry.limit));
+                      }}
+                    >
+                      <AnimatedIcon kind="flame" className="size-4 text-soon" />I hit my limit
+                    </Button>
+                  )
+                ) : null}
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectedEntry.limit.alertsEnabled ? "secondary" : "outline"}
+                  disabled={togglingLimitId === selectedEntry.limit.id}
+                  onClick={() => handleToggleAlerts(selectedEntry.agent, selectedEntry.limit)}
+                >
+                  <AnimatedIcon
+                    kind={selectedEntry.limit.alertsEnabled ? "bell" : "bell-off"}
+                    active={selectedEntry.limit.alertsEnabled}
+                    className="size-3.5"
+                  />
+                  {selectedEntry.limit.alertsEnabled ? "Alerts on" : "Alert me"}
+                </Button>
+
+                <Link href={`/agents/${selectedEntry.agent.id}`}>
+                  <Button type="button" size="sm" variant="outline">
+                    <AnimatedIcon kind="edit" className="size-3.5" />
+                    Edit
+                  </Button>
+                </Link>
+
+                <Link href="/agents/new">
+                  <Button size="sm">
+                    <AnimatedIcon kind="plus" className="size-4" />
+                    Add timer
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          ) : null}
+
+          {upNextChips.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-[12px] text-muted-foreground">Up next:</span>
+              {upNextChips.map((chip) => (
+                <button
+                  key={chip.limit.id}
+                  type="button"
+                  onClick={() => setSelectedTimerId(chip.limit.id)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 px-2.5 py-1 text-[12px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <AgentLogo
+                    name={chip.agent.name}
+                    logoUrl={chip.agent.logoUrl}
+                    presetKey={chip.agent.presetKey}
+                    size="sm"
+                  />
+                  <span className="font-medium text-foreground">{chip.agent.name}</span>
+                  <span className="font-mono text-muted-foreground tabular-nums">
+                    <RollingNumber text={formatCountdown(chip.limit.nextResetAt, nowMs)} />
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <ResetDial
@@ -524,7 +642,8 @@ export function DashboardView() {
           agents={agents}
           nowMs={nowMs}
           timezone={prefs.timezone}
-          onHighlightLimit={setHighlightedLimitId}
+          selectedId={selectedEntry?.limit.id ?? null}
+          onSelect={(limitId) => setSelectedTimerId(limitId)}
         />
       </section>
 
@@ -540,7 +659,7 @@ export function DashboardView() {
             </Tooltip>
           </div>
           <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-ready">
-            {readyItems.length}
+            <RollingNumber value={readyItems.length} />
           </p>
         </div>
 
@@ -552,7 +671,7 @@ export function DashboardView() {
             </Tooltip>
           </div>
           <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-primary">
-            {coolingItems.length}
+            <RollingNumber value={coolingItems.length} />
           </p>
         </div>
 
@@ -565,7 +684,7 @@ export function DashboardView() {
           </div>
           <div className="mt-1 flex items-baseline gap-2">
             <p className="font-mono text-[28px] font-semibold tabular-nums text-foreground">
-              {analytics?.limitsHit7d ?? 0}
+              <RollingNumber value={analytics?.limitsHit7d ?? 0} />
             </p>
             {analytics && analytics.limitsHitDelta !== 0 ? (
               <span
@@ -591,7 +710,7 @@ export function DashboardView() {
             </Tooltip>
           </div>
           <p className="mt-1 font-mono text-[28px] font-semibold tabular-nums text-foreground">
-            {lockout7dLabel}
+            <RollingNumber text={lockout7dLabel} />
           </p>
         </div>
       </section>
@@ -603,6 +722,7 @@ export function DashboardView() {
         soonMinutes={prefs.soonMinutes}
         viewMode={railMode}
         onViewModeChange={setRailMode}
+        selectedLimitId={selectedEntry?.limit.id ?? null}
         onSelectLimit={handleRailSelect}
       />
 
@@ -644,11 +764,25 @@ export function DashboardView() {
                   layoutId={`timer-${limit.id}`}
                   className={cn(
                     "group/timer flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-[background-color,transform] duration-150 hover:bg-secondary/40 active:scale-[0.995] md:hover:[transform:perspective(800px)_rotateX(1deg)]",
-                    highlightedLimitId === limit.id &&
+                    selectedEntry?.limit.id === limit.id &&
                       "bg-primary/10 ring-1 ring-inset ring-primary/40"
                   )}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTimerId(limit.id)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
+                  >
+                    <CountdownGauge
+                      size="sm"
+                      isReady={isReady}
+                      isSoon={soon}
+                      remainingRatio={
+                        isReady || !resetMs
+                          ? 0
+                          : Math.max(0, Math.min(1, (resetMs - nowMs) / getSpanMs(limit)))
+                      }
+                    />
                     <ResetReadyPulse ready={isReady}>
                       <AgentLogo
                         name={agent.name}
@@ -659,12 +793,9 @@ export function DashboardView() {
                     </ResetReadyPulse>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={`/agents/${agent.id}`}
-                          className="truncate text-[14px] font-medium hover:underline"
-                        >
+                        <span className="truncate text-[14px] font-medium text-foreground">
                           {agent.name}
-                        </Link>
+                        </span>
                         <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
                         {isReady ? <Badge variant="ready">Ready</Badge> : null}
                         {blockedByHigherCap ? (
@@ -695,7 +826,7 @@ export function DashboardView() {
                         )}
                       </p>
                     </div>
-                  </div>
+                  </button>
 
                   <div className="flex flex-wrap items-center gap-1.5">
                     <AnimatePresence mode="wait" initial={false}>
@@ -710,7 +841,7 @@ export function DashboardView() {
                             soon ? "text-soon" : "text-foreground"
                           }`}
                         >
-                          {formatCountdown(limit.nextResetAt, nowMs)}
+                          <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
                         </motion.span>
                       ) : limit.type === "FIVE_HOUR" ? (
                         <motion.div

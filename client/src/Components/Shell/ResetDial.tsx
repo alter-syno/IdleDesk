@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { RollingNumber } from "@/Components/Motion/RollingNumber";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import type { DialAgentRing } from "@/Components/Shell/ResetDialCanvas";
 import { Button } from "@/Components/Ui/Button";
@@ -185,7 +186,8 @@ interface ResetDialProps {
   agents?: Agent[];
   nowMs?: number;
   timezone?: string;
-  onHighlightLimit?: (limitId: string | null) => void;
+  selectedId?: string | null;
+  onSelect?: (limitId: string) => void;
 }
 
 const DASHBOARD_COLORS = ["#2452f5", "#3b82f6", "#60a5fa", "#5bb8ff"];
@@ -196,13 +198,20 @@ export function ResetDial({
   agents = [],
   nowMs = 0,
   timezone = "UTC",
-  onHighlightLimit,
+  selectedId: controlledSelectedId,
+  onSelect: onSelectExternal,
 }: ResetDialProps) {
   const { resolvedTheme } = useTheme();
   const { progress: formProgress, status: formStatus } = useAuthDial();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [selectedId, setSelectedId] = useState<string>("claude-code");
+  const [internalSelectedId, setInternalSelectedId] = useState<string>("claude-code");
+  const selectedId =
+    controlledSelectedId !== undefined ? (controlledSelectedId ?? "") : internalSelectedId;
+  const setSelectedId = (nextId: string) => {
+    setInternalSelectedId(nextId);
+    onSelectExternal?.(nextId);
+  };
   const [remainingMap, setRemainingMap] = useState<Record<string, number>>(() =>
     Object.fromEntries(DEMO_AGENTS.map((agent) => [agent.id, agent.initialRemaining]))
   );
@@ -340,8 +349,8 @@ export function ResetDial({
         rings={rings}
         selectedId={inspected?.limit.id ?? "empty"}
         onSelect={(id) => {
+          if (id === "empty") return;
           setSelectedId(id);
-          onHighlightLimit?.(id === "empty" ? null : id);
         }}
         formProgress={topDashboardTimers.length > 0 ? 1 : 0.12}
         formStatus="idle"
@@ -352,7 +361,7 @@ export function ResetDial({
     return (
       <div
         ref={containerRef}
-        className="flex flex-col items-center gap-2 text-center"
+        className="flex flex-col items-center gap-2.5 text-center"
         aria-label="Live reset dial"
       >
         <div className="touch-pan-y h-[160px] w-[160px] sm:h-[200px] sm:w-[200px] lg:h-[240px] lg:w-[240px]">
@@ -363,7 +372,6 @@ export function ResetDial({
                 selectedId={inspected?.limit.id ?? ""}
                 onSelect={(id) => {
                   setSelectedId(id);
-                  onHighlightLimit?.(id);
                 }}
                 formProgress={1}
                 formStatus="idle"
@@ -378,18 +386,51 @@ export function ResetDial({
         </div>
 
         {inspected ? (
-          <div className="space-y-0.5">
-            <p className="text-[12px] font-medium text-foreground">
-              {inspected.agent.name} · {inspected.limit.scope} (
-              {formatLimitTypeLabel(inspected.limit.type)})
-            </p>
-            <p className="font-mono text-[14px] font-semibold tabular-nums text-primary">
-              {formatCountdown(inspected.limit.nextResetAt, nowMs)}
-            </p>
-            <p className="text-[11px] text-muted-foreground">
-              Resets {formatLocalDateTime(inspected.limit.nextResetAt, timezone)}
-              {extraCount > 0 ? ` · +${extraCount} more` : ""}
-            </p>
+          <div className="space-y-1.5">
+            <div>
+              <p className="text-[12px] font-medium text-foreground">
+                {inspected.agent.name} · {inspected.limit.scope} (
+                {formatLimitTypeLabel(inspected.limit.type)})
+              </p>
+              <p className="font-mono text-[14px] font-semibold tabular-nums text-primary">
+                <RollingNumber text={formatCountdown(inspected.limit.nextResetAt, nowMs)} />
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Resets {formatLocalDateTime(inspected.limit.nextResetAt, timezone)}
+                {extraCount > 0 ? ` · +${extraCount} more` : ""}
+              </p>
+            </div>
+
+            {topDashboardTimers.length > 1 ? (
+              <div
+                className="flex flex-wrap items-center justify-center gap-1"
+                role="group"
+                aria-label="Active dial rings"
+              >
+                {topDashboardTimers.map((entry, idx) => {
+                  const isSel = entry.limit.id === inspected.limit.id;
+                  return (
+                    <button
+                      key={entry.limit.id}
+                      type="button"
+                      onClick={() => setSelectedId(entry.limit.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isSel
+                          ? "border-primary bg-primary/10 font-medium text-foreground"
+                          : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <span
+                        className="size-1.5 rounded-full"
+                        style={{ backgroundColor: DASHBOARD_COLORS[idx] ?? "#2452f5" }}
+                      />
+                      <span className="max-w-[80px] truncate">{entry.agent.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="space-y-1">
@@ -471,7 +512,7 @@ export function ResetDial({
                 </p>
               </div>
               <p className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-                {formatDuration(selectedRemaining)}
+                <RollingNumber text={formatDuration(selectedRemaining)} />
               </p>
             </div>
           </div>
@@ -573,7 +614,7 @@ export function ResetDial({
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium text-foreground">{agent.name}</p>
                   <p className="truncate font-mono text-[12px] tabular-nums text-muted-foreground">
-                    {formatDuration(rem)}
+                    <RollingNumber text={formatDuration(rem)} />
                   </p>
                 </div>
               </button>
@@ -588,7 +629,7 @@ export function ResetDial({
               <span className="text-muted-foreground">{selectedAgent.windowLabel}</span>
             </p>
             <p className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-              {formatDuration(selectedRemaining)}
+              <RollingNumber text={formatDuration(selectedRemaining)} />
             </p>
           </div>
           <Button

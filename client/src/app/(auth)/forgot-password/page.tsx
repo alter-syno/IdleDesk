@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
-import { AuthShell } from "@/Components/Shell/AuthShell";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
@@ -188,9 +187,5 @@ function ForgotPasswordContent() {
 }
 
 export default function ForgotPasswordPage() {
-  return (
-    <AuthShell>
-      <ForgotPasswordContent />
-    </AuthShell>
-  );
+  return <ForgotPasswordContent />;
 }

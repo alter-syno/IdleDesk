@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { AuthDialProvider } from "@/Components/Shell/AuthDialContext";
+import { AuthFormTransition } from "@/Components/Shell/AuthFormTransition";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { ResetDial } from "@/Components/Shell/ResetDial";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
@@ -52,7 +52,9 @@ export function AuthLayout({
             )}
 
             <main className="flex flex-1 items-start justify-center px-5 pt-6 pb-10 sm:px-10 min-[900px]:items-center min-[900px]:py-8">
-              <PageReveal className="mx-auto w-full max-w-[440px]">{children}</PageReveal>
+              <div className="mx-auto w-full max-w-[440px]">
+                <AuthFormTransition>{children}</AuthFormTransition>
+              </div>
             </main>
           </div>
 

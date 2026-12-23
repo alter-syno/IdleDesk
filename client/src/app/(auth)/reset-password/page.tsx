@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
-import { AuthShell } from "@/Components/Shell/AuthShell";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import { Label } from "@/Components/Ui/Label";
 import { cn } from "@/Lib/Utils";
@@ -242,10 +241,8 @@ function ResetPasswordInner() {
 
 export default function ResetPasswordPage() {
   return (
-    <AuthShell>
-      <Suspense fallback={<div className="h-64 w-full animate-pulse rounded-[16px] bg-muted/40" />}>
-        <ResetPasswordInner />
-      </Suspense>
-    </AuthShell>
+    <Suspense fallback={<div className="h-64 w-full animate-pulse rounded-[16px] bg-muted/40" />}>
+      <ResetPasswordInner />
+    </Suspense>
   );
 }

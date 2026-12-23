@@ -28,6 +28,19 @@ const ARC_SPAN = Math.PI * 1.66;
 const RING_RADII = [1.32, 1.0, 0.7, 0.42];
 const RING_THICKNESS = [0.095, 0.085, 0.075, 0.068];
 
+interface OpenArcMeshProps {
+  radius: number;
+  tube: number;
+  ratio: number;
+  color: string;
+  trackColor: string;
+  isSelected: boolean;
+  dimmed: boolean;
+  onSelect: () => void;
+  onHover: (hovered: boolean) => void;
+  wasDragged: () => boolean;
+}
+
 function OpenArcMesh({
   radius,
   tube,
@@ -35,18 +48,11 @@ function OpenArcMesh({
   color,
   trackColor,
   isSelected,
+  dimmed,
   onSelect,
   onHover,
-}: {
-  radius: number;
-  tube: number;
-  ratio: number;
-  color: string;
-  trackColor: string;
-  isSelected: boolean;
-  onSelect: () => void;
-  onHover: (hovered: boolean) => void;
-}) {
+  wasDragged,
+}: OpenArcMeshProps) {
   const clamped = Math.max(0.04, Math.min(1, ratio));
 
   const trackGeo = useMemo(
@@ -58,7 +64,7 @@ function OpenArcMesh({
     [radius, tube, clamped]
   );
   const hitGeo = useMemo(
-    () => new THREE.TorusGeometry(radius, tube * 2.1, 8, 48, ARC_SPAN),
+    () => new THREE.TorusGeometry(radius, tube * 3.2, 8, 48, ARC_SPAN),
     [radius, tube]
   );
 
@@ -72,21 +78,30 @@ function OpenArcMesh({
 
   function handleClick(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
+    if (wasDragged()) return;
     onSelect();
   }
 
   return (
     <group rotation={[0, 0, ARC_START]}>
       <mesh geometry={trackGeo}>
-        <meshStandardMaterial color={trackColor} roughness={0.65} metalness={0.1} />
+        <meshStandardMaterial
+          color={trackColor}
+          roughness={0.65}
+          metalness={0.1}
+          transparent={dimmed}
+          opacity={dimmed ? 0.35 : 1}
+        />
       </mesh>
       <mesh geometry={fillGeo} position={[0, 0, isSelected ? 0.06 : 0.02]}>
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={isSelected ? 0.35 : 0.14}
+          emissiveIntensity={isSelected ? 0.38 : dimmed ? 0.04 : 0.14}
           roughness={0.32}
           metalness={0.22}
+          transparent={dimmed}
+          opacity={dimmed ? 0.35 : 1}
         />
       </mesh>
       <mesh
@@ -118,10 +133,16 @@ function DialScene({
   springBack = false,
 }: ResetDialCanvasProps) {
   const groupRef = useRef<THREE.Group>(null);
-  const dragRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
+  const dragRef = useRef<{
+    active: boolean;
+    lastX: number;
+    lastY: number;
+    totalMove: number;
+  }>({
     active: false,
     lastX: 0,
     lastY: 0,
+    totalMove: 0,
   });
   const targetRotRef = useRef({ x: -0.1, y: -0.14 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -185,12 +206,18 @@ function DialScene({
       <group
         ref={groupRef}
         onPointerDown={(event) => {
-          dragRef.current = { active: true, lastX: event.clientX, lastY: event.clientY };
+          dragRef.current = {
+            active: true,
+            lastX: event.clientX,
+            lastY: event.clientY,
+            totalMove: 0,
+          };
         }}
         onPointerMove={(event) => {
           if (!dragRef.current.active) return;
           const dx = event.clientX - dragRef.current.lastX;
           const dy = event.clientY - dragRef.current.lastY;
+          dragRef.current.totalMove += Math.hypot(dx, dy);
           dragRef.current.lastX = event.clientX;
           dragRef.current.lastY = event.clientY;
           targetRotRef.current.y = Math.max(
@@ -221,25 +248,31 @@ function DialScene({
             </mesh>
           </group>
 
-          {rings.map((ring, idx) => (
-            <OpenArcMesh
-              key={ring.id}
-              radius={RING_RADII[idx] ?? 0.64}
-              tube={RING_THICKNESS[idx] ?? 0.075}
-              ratio={ring.remainingRatio}
-              color={
-                formStatus === "error" && ring.id === selectedId
-                  ? "#ef4444"
-                  : ring.id === selectedId || hoveredId === ring.id
-                    ? "#2452f5"
-                    : ring.color
-              }
-              trackColor={trackColor}
-              isSelected={ring.id === selectedId || hoveredId === ring.id}
-              onSelect={() => onSelect(ring.id)}
-              onHover={(hovered) => setHoveredId(hovered ? ring.id : null)}
-            />
-          ))}
+          {rings.map((ring, idx) => {
+            const isSel = ring.id === selectedId || hoveredId === ring.id;
+            const hasActiveSelection = Boolean(selectedId) && rings.length > 1;
+            return (
+              <OpenArcMesh
+                key={ring.id}
+                radius={RING_RADII[idx] ?? 0.64}
+                tube={RING_THICKNESS[idx] ?? 0.075}
+                ratio={ring.remainingRatio}
+                color={
+                  formStatus === "error" && ring.id === selectedId
+                    ? "#ef4444"
+                    : isSel
+                      ? "#2452f5"
+                      : ring.color
+                }
+                trackColor={trackColor}
+                isSelected={isSel}
+                dimmed={hasActiveSelection && !isSel}
+                onSelect={() => onSelect(ring.id)}
+                onHover={(hovered) => setHoveredId(hovered ? ring.id : null)}
+                wasDragged={() => dragRef.current.totalMove > 5}
+              />
+            );
+          })}
         </group>
 
         <mesh geometry={baselineGeo} position={[0, -1.68, 0]} rotation={[0, 0, Math.PI / 2]}>

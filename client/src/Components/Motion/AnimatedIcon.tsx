@@ -63,6 +63,7 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
   const reduced = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
   const [triggerCount, setTriggerCount] = useState(0);
+  const [engaged, setEngaged] = useState(false);
 
   useEffect(() => {
     const el = svgRef.current;
@@ -70,18 +71,30 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
     const host =
       el.closest("button, a, [role='button'], [role='menuitem'], label, .group\\/timer") ?? el;
 
-    const trigger = () => {
+    const onEnter = () => {
+      setEngaged(true);
+      setTriggerCount((c) => c + 1);
+    };
+    const onLeave = () => {
+      setEngaged(false);
+    };
+    const onDown = () => {
+      setEngaged(true);
       setTriggerCount((c) => c + 1);
     };
 
-    host.addEventListener("pointerenter", trigger);
-    host.addEventListener("focusin", trigger);
-    host.addEventListener("pointerdown", trigger);
+    host.addEventListener("pointerenter", onEnter);
+    host.addEventListener("pointerleave", onLeave);
+    host.addEventListener("focusin", onEnter);
+    host.addEventListener("focusout", onLeave);
+    host.addEventListener("pointerdown", onDown);
 
     return () => {
-      host.removeEventListener("pointerenter", trigger);
-      host.removeEventListener("focusin", trigger);
-      host.removeEventListener("pointerdown", trigger);
+      host.removeEventListener("pointerenter", onEnter);
+      host.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("focusin", onEnter);
+      host.removeEventListener("focusout", onLeave);
+      host.removeEventListener("pointerdown", onDown);
     };
   }, []);
 
@@ -123,7 +136,7 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
         <motion.svg {...svgBase}>
           <motion.g
             key={triggerCount}
-            style={{ originX: "12px", originY: "3px" }}
+            style={{ transformBox: "fill-box", transformOrigin: "50% 10%" }}
             animate={played ? { rotate: [0, -16, 16, -10, 8, 0] } : { rotate: 0 }}
             transition={{ duration: 0.42, ease: MOTION_EASE.out }}
           >
@@ -160,7 +173,7 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
           <motion.path
             key={triggerCount}
             d="M12 6v6l4 2"
-            style={{ originX: "12px", originY: "12px" }}
+            style={{ transformBox: "view-box", transformOrigin: "50% 50%" }}
             animate={played ? { rotate: [0, 360] } : { rotate: 0 }}
             transition={{ duration: 0.48, ease: MOTION_EASE.out }}
           />
@@ -172,7 +185,7 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
         <motion.svg {...svgBase}>
           <motion.g
             key={`${triggerCount}-${open}`}
-            style={{ originX: "12px", originY: "12px" }}
+            style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
             animate={played ? { scaleY: [1, 0.15, 1] } : { scaleY: 1 }}
             transition={{ duration: 0.24, ease: MOTION_EASE.out }}
           >
@@ -226,7 +239,7 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
         <motion.svg {...svgBase}>
           <motion.path
             d="m6 9 6 6 6-6"
-            style={{ originX: "12px", originY: "12px" }}
+            style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
             animate={{ rotate: open ? 180 : 0 }}
             transition={{ duration: 0.2, ease: MOTION_EASE.out }}
           />
@@ -302,33 +315,29 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
 
     case "refresh":
       return (
-        <motion.svg {...svgBase}>
-          <motion.g
-            key={triggerCount}
-            style={{ originX: "12px", originY: "12px" }}
-            animate={played ? { rotate: [0, 360] } : { rotate: 0 }}
-            transition={{ duration: 0.45, ease: MOTION_EASE.out }}
-          >
-            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-            <path d="M21 3v5h-5" />
-            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-            <path d="M8 16H3v5" />
-          </motion.g>
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { rotate: 360 } : { rotate: 0 }}
+          transition={{ duration: 0.45, ease: MOTION_EASE.out }}
+        >
+          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+          <path d="M8 16H3v5" />
         </motion.svg>
       );
 
     case "rotate-ccw":
       return (
-        <motion.svg {...svgBase}>
-          <motion.g
-            key={triggerCount}
-            style={{ originX: "12px", originY: "12px" }}
-            animate={played ? { rotate: [0, -360] } : { rotate: 0 }}
-            transition={{ duration: 0.42, ease: MOTION_EASE.out }}
-          >
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-          </motion.g>
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { rotate: -360 } : { rotate: 0 }}
+          transition={{ duration: 0.42, ease: MOTION_EASE.out }}
+        >
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
         </motion.svg>
       );
 
@@ -336,10 +345,9 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
       return (
         <motion.svg {...svgBase}>
           <motion.g
-            key={triggerCount}
-            style={{ originX: "4px", originY: "6px" }}
-            animate={played ? { rotate: [0, -16, 0], y: [0, -1.5, 0] } : { rotate: 0, y: 0 }}
-            transition={{ duration: 0.28, ease: MOTION_EASE.out }}
+            style={{ transformBox: "fill-box", transformOrigin: "15% 85%" }}
+            animate={engaged ? { rotate: -16, y: -1.5 } : { rotate: 0, y: 0 }}
+            transition={{ duration: 0.22, ease: MOTION_EASE.out }}
           >
             <path d="M3 6h18" />
             <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
@@ -352,53 +360,46 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
 
     case "plus":
       return (
-        <motion.svg {...svgBase}>
-          <motion.g
-            key={triggerCount}
-            style={{ originX: "12px", originY: "12px" }}
-            animate={played ? { rotate: [0, 90] } : { rotate: 0 }}
-            transition={{ duration: 0.24, ease: MOTION_EASE.out }}
-          >
-            <path d="M5 12h14" />
-            <path d="M12 5v14" />
-          </motion.g>
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { rotate: 90 } : { rotate: 0 }}
+          transition={{ duration: 0.22, ease: MOTION_EASE.out }}
+        >
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
         </motion.svg>
       );
 
     case "sun":
       return (
-        <motion.svg {...svgBase}>
-          <motion.g
-            key={triggerCount}
-            style={{ originX: "12px", originY: "12px" }}
-            animate={played ? { rotate: [0, 45], scale: [1, 1.08, 1] } : { rotate: 0, scale: 1 }}
-            transition={{ duration: 0.3, ease: MOTION_EASE.out }}
-          >
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2" />
-            <path d="M12 20v2" />
-            <path d="m4.93 4.93 1.41 1.41" />
-            <path d="m17.66 17.66 1.41 1.41" />
-            <path d="M2 12h2" />
-            <path d="M20 12h2" />
-            <path d="m6.34 17.66-1.41 1.41" />
-            <path d="m19.07 4.93-1.41 1.41" />
-          </motion.g>
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { rotate: 45, scale: 1.08 } : { rotate: 0, scale: 1 }}
+          transition={{ duration: 0.26, ease: MOTION_EASE.out }}
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2" />
+          <path d="M12 20v2" />
+          <path d="m4.93 4.93 1.41 1.41" />
+          <path d="m17.66 17.66 1.41 1.41" />
+          <path d="M2 12h2" />
+          <path d="M20 12h2" />
+          <path d="m6.34 17.66-1.41 1.41" />
+          <path d="m19.07 4.93-1.41 1.41" />
         </motion.svg>
       );
 
     case "moon":
       return (
-        <motion.svg {...svgBase}>
-          <motion.path
-            key={triggerCount}
-            d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"
-            style={{ originX: "12px", originY: "12px" }}
-            animate={
-              played ? { rotate: [0, -18, 0], scale: [1, 1.08, 1] } : { rotate: 0, scale: 1 }
-            }
-            transition={{ duration: 0.3, ease: MOTION_EASE.out }}
-          />
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { rotate: -18, scale: 1.08 } : { rotate: 0, scale: 1 }}
+          transition={{ duration: 0.26, ease: MOTION_EASE.out }}
+        >
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
         </motion.svg>
       );
 
@@ -408,7 +409,7 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
           <motion.path
             key={triggerCount}
             d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"
-            style={{ originX: "12px", originY: "20px" }}
+            style={{ transformBox: "fill-box", transformOrigin: "50% 95%" }}
             animate={played ? { scaleY: [1, 1.14, 0.94, 1.06, 1] } : { scaleY: 1 }}
             transition={{ duration: 0.36, ease: MOTION_EASE.out }}
           />
@@ -480,16 +481,14 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
 
     case "settings":
       return (
-        <motion.svg {...svgBase}>
-          <motion.g
-            key={triggerCount}
-            style={{ originX: "12px", originY: "12px" }}
-            animate={played ? { rotate: [0, 45, 0] } : { rotate: 0 }}
-            transition={{ duration: 0.32 }}
-          >
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </motion.g>
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { rotate: 45 } : { rotate: 0 }}
+          transition={{ duration: 0.26, ease: MOTION_EASE.out }}
+        >
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
         </motion.svg>
       );
 
@@ -549,15 +548,13 @@ export function AnimatedIcon({ kind, active = false, open = false, className }: 
 
     default:
       return (
-        <motion.svg {...svgBase}>
-          <motion.g
-            key={triggerCount}
-            style={{ originX: "12px", originY: "12px" }}
-            animate={played ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-            transition={{ duration: 0.22 }}
-          >
-            {renderReducedPaths(kind, active, open)}
-          </motion.g>
+        <motion.svg
+          {...svgBase}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          animate={engaged ? { scale: 1.08 } : { scale: 1 }}
+          transition={{ duration: 0.2 }}
+        >
+          {renderReducedPaths(kind, active, open)}
         </motion.svg>
       );
   }
