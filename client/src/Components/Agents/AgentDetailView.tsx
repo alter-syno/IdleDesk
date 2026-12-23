@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, Edit3, Play, Trash2 } from "lucide-react";
+import { AgentDetailSkeleton } from "@/Components/Ui/PageSkeletons";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -10,7 +11,7 @@ import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
 import { DateTimePicker } from "@/Components/Ui/DateTimePicker";
-import { AgentDetailSkeleton } from "@/Components/Ui/PageSkeletons";
+import { PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { Switch } from "@/Components/Ui/Switch";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
 import { formatCountdown, formatLimitTypeLabel, formatLocalDateTime } from "@/Lib/Limits/Format";
@@ -190,11 +191,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
     }
   }
 
-  if (loading) {
-    return <AgentDetailSkeleton />;
-  }
-
-  if (error || !agent) {
+  if (!loading && (error || !agent)) {
     return (
       <div className="rounded-lg border border-border bg-card p-6 text-center">
         <p className="text-sm font-medium text-destructive">{error ?? "Agent not found"}</p>
@@ -208,199 +205,207 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard"
-            className="inline-flex size-8 items-center justify-center rounded-md border border-border hover:bg-muted"
-            aria-label="Back to dashboard"
-          >
-            <ArrowLeft className="size-4" />
-          </Link>
-          <AgentLogo
-            name={agent.name}
-            logoUrl={agent.logoUrl}
-            presetKey={agent.presetKey}
-            size="lg"
-          />
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">{agent.name}</h1>
-            <p className="text-xs text-muted-foreground">
-              Plan: {agent.plan} · Purchased {agent.purchaseDate.slice(0, 10)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Link href={`/agents/${agent.id}/edit`}>
-            <Button variant="outline" size="sm">
-              <Edit3 className="size-3.5" />
-              Edit agent
-            </Button>
-          </Link>
-          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-            <Trash2 className="size-3.5" />
-            Delete
-          </Button>
-        </div>
-      </div>
-
-      <div className="divide-y divide-border rounded-lg border border-border bg-card">
-        {agent.limits.map((limit) => {
-          const isReady = limit.status === "READY" && !limit.nextResetAt;
-          return (
-            <div key={limit.id} className="p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{limit.scope}</span>
-                    <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
-                    {isReady ? <Badge variant="ready">Ready</Badge> : null}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {isReady
-                      ? "Available now"
-                      : `Resets ${formatLocalDateTime(limit.nextResetAt, timezone)}`}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-sm font-semibold tabular-nums">
-                    {formatCountdown(limit.nextResetAt, nowMs)}
-                  </span>
-                </div>
+    <PageReveal loading={loading} skeleton={<AgentDetailSkeleton />} className="space-y-6">
+      {agent ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/dashboard"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-border hover:bg-muted"
+                aria-label="Back to dashboard"
+              >
+                <AnimatedIcon kind="arrow-left" className="size-4" />
+              </Link>
+              <AgentLogo
+                name={agent.name}
+                logoUrl={agent.logoUrl}
+                presetKey={agent.presetKey}
+                size="lg"
+              />
+              <div>
+                <h1 className="text-xl font-semibold tracking-tight">{agent.name}</h1>
+                <p className="text-xs text-muted-foreground">
+                  Plan: {agent.plan} · Purchased {agent.purchaseDate.slice(0, 10)}
+                </p>
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2">
-                  {limit.type === "FIVE_HOUR" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setStartLimit(limit)}
-                    >
-                      <Play className="size-3.5" />
-                      Start window
-                    </Button>
-                  ) : null}
+            <div className="flex items-center gap-2">
+              <Link href={`/agents/${agent.id}/edit`}>
+                <Button variant="outline" size="sm">
+                  <AnimatedIcon kind="edit" className="size-3.5" />
+                  Edit agent
+                </Button>
+              </Link>
+              <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+                <AnimatedIcon kind="trash" className="size-3.5" />
+                Delete
+              </Button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">
+            {agent.limits.map((limit) => {
+              const isReady = limit.status === "READY" && !limit.nextResetAt;
+              return (
+                <div key={limit.id} className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">{limit.scope}</span>
+                        <Badge>{formatLimitTypeLabel(limit.type)}</Badge>
+                        {isReady ? <Badge variant="ready">Ready</Badge> : null}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {isReady
+                          ? "Available now"
+                          : `Resets ${formatLocalDateTime(limit.nextResetAt, timezone)}`}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatCountdown(limit.nextResetAt, nowMs)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex items-center gap-2">
+                      {limit.type === "FIVE_HOUR" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setStartLimit(limit)}
+                        >
+                          <AnimatedIcon kind="play" className="size-3.5" />
+                          Start window
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditLimit(limit);
+                          setEditTimeValue(toLocalInput(limit.nextResetAt));
+                        }}
+                      >
+                        Edit time
+                      </Button>
+                    </div>
+
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>Alerts</span>
+                      <Switch
+                        checked={limit.alertsEnabled}
+                        onCheckedChange={(checked) =>
+                          setPendingAlertToggle({ limit, nextValue: checked })
+                        }
+                        aria-label={`Toggle alerts for ${limit.scope}`}
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <ConfirmDialog
+            open={Boolean(startLimit)}
+            title="Start 5-hour window?"
+            description={
+              startLimit ? `Start the ${startLimit.scope} window for ${agent.name} now?` : ""
+            }
+            confirmLabel="Start window"
+            loading={busy}
+            onConfirm={handleStartConfirm}
+            onOpenChange={(open) => {
+              if (!open) setStartLimit(null);
+            }}
+          />
+
+          <ConfirmDialog
+            open={deleteOpen}
+            title={`Delete ${agent.name}?`}
+            description="This removes the agent and all of its tracked reset timers."
+            confirmLabel="Delete agent"
+            destructive
+            loading={busy}
+            onConfirm={handleDeleteConfirm}
+            onOpenChange={setDeleteOpen}
+          />
+
+          {editLimit ? (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-lg space-y-4">
+                <h2 className="text-base font-semibold">Edit {editLimit.scope} reset time</h2>
+                <DateTimePicker
+                  value={editTimeValue}
+                  clearable
+                  placeholder="Pick next reset date & time..."
+                  onChange={setEditTimeValue}
+                />
+                <div className="flex justify-end gap-2">
                   <Button
                     type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setEditLimit(limit);
-                      setEditTimeValue(toLocalInput(limit.nextResetAt));
-                    }}
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setEditLimit(null)}
                   >
-                    Edit time
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmSaveTimeOpen(true)}
+                  >
+                    {busy ? "Saving..." : "Save time"}
                   </Button>
                 </div>
-
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Alerts</span>
-                  <Switch
-                    checked={limit.alertsEnabled}
-                    onCheckedChange={(checked) =>
-                      setPendingAlertToggle({ limit, nextValue: checked })
-                    }
-                    aria-label={`Toggle alerts for ${limit.scope}`}
-                  />
-                </label>
               </div>
             </div>
-          );
-        })}
-      </div>
+          ) : null}
 
-      <ConfirmDialog
-        open={Boolean(startLimit)}
-        title="Start 5-hour window?"
-        description={
-          startLimit ? `Start the ${startLimit.scope} window for ${agent.name} now?` : ""
-        }
-        confirmLabel="Start window"
-        loading={busy}
-        onConfirm={handleStartConfirm}
-        onOpenChange={(open) => {
-          if (!open) setStartLimit(null);
-        }}
-      />
+          <ConfirmDialog
+            open={confirmSaveTimeOpen}
+            title="Update reset time?"
+            description={editLimit ? `Confirm updating the reset time for ${editLimit.scope}?` : ""}
+            confirmLabel="Yes, update"
+            cancelLabel="No"
+            loading={busy}
+            onConfirm={handleSaveTimeConfirm}
+            onOpenChange={setConfirmSaveTimeOpen}
+          />
 
-      <ConfirmDialog
-        open={deleteOpen}
-        title={`Delete ${agent.name}?`}
-        description="This removes the agent and all of its tracked reset timers."
-        confirmLabel="Delete agent"
-        destructive
-        loading={busy}
-        onConfirm={handleDeleteConfirm}
-        onOpenChange={setDeleteOpen}
-      />
-
-      {editLimit ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-lg space-y-4">
-            <h2 className="text-base font-semibold">Edit {editLimit.scope} reset time</h2>
-            <DateTimePicker
-              value={editTimeValue}
-              clearable
-              placeholder="Pick next reset date & time..."
-              onChange={setEditTimeValue}
-            />
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setEditLimit(null)}
-              >
-                Cancel
-              </Button>
-              <Button type="button" disabled={busy} onClick={() => setConfirmSaveTimeOpen(true)}>
-                {busy ? "Saving..." : "Save time"}
-              </Button>
-            </div>
-          </div>
-        </div>
+          <ConfirmDialog
+            open={Boolean(pendingAlertToggle)}
+            title={pendingAlertToggle?.nextValue ? "Enable alerts?" : "Mute alerts?"}
+            description={
+              pendingAlertToggle
+                ? `Confirm ${pendingAlertToggle.nextValue ? "enabling" : "muting"} alerts for ${pendingAlertToggle.limit.scope}?`
+                : ""
+            }
+            confirmLabel="Yes, update"
+            cancelLabel="No"
+            loading={busy}
+            onConfirm={() => {
+              if (pendingAlertToggle) {
+                return handleToggleAlerts(pendingAlertToggle.limit, pendingAlertToggle.nextValue);
+              }
+            }}
+            onOpenChange={(open) => {
+              if (!open && !busy) setPendingAlertToggle(null);
+            }}
+          />
+        </>
       ) : null}
-
-      <ConfirmDialog
-        open={confirmSaveTimeOpen}
-        title="Update reset time?"
-        description={editLimit ? `Confirm updating the reset time for ${editLimit.scope}?` : ""}
-        confirmLabel="Yes, update"
-        cancelLabel="No"
-        loading={busy}
-        onConfirm={handleSaveTimeConfirm}
-        onOpenChange={setConfirmSaveTimeOpen}
-      />
-
-      <ConfirmDialog
-        open={Boolean(pendingAlertToggle)}
-        title={pendingAlertToggle?.nextValue ? "Enable alerts?" : "Mute alerts?"}
-        description={
-          pendingAlertToggle
-            ? `Confirm ${pendingAlertToggle.nextValue ? "enabling" : "muting"} alerts for ${pendingAlertToggle.limit.scope}?`
-            : ""
-        }
-        confirmLabel="Yes, update"
-        cancelLabel="No"
-        loading={busy}
-        onConfirm={() => {
-          if (pendingAlertToggle) {
-            return handleToggleAlerts(pendingAlertToggle.limit, pendingAlertToggle.nextValue);
-          }
-        }}
-        onOpenChange={(open) => {
-          if (!open && !busy) setPendingAlertToggle(null);
-        }}
-      />
-    </div>
+    </PageReveal>
   );
 }

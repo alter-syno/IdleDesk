@@ -1,9 +1,9 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { AuthShell } from "@/Components/Shell/AuthShell";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 
@@ -64,7 +64,7 @@ function VerifyEmailInner() {
       {state === "loading" && (
         <>
           <div className="inline-flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Loader2 className="size-5 animate-spin" />
+            <AnimatedIcon kind="loader" active className="size-5" />
           </div>
           <div className="space-y-2">
             <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
@@ -78,7 +78,7 @@ function VerifyEmailInner() {
       {state === "ok" && (
         <>
           <div className="inline-flex size-10 items-center justify-center rounded-full bg-ready/15 text-ready">
-            <CheckCircle2 className="size-5" />
+            <AnimatedIcon kind="check-circle" active className="size-5" />
           </div>
           <div className="space-y-2">
             <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
@@ -98,7 +98,7 @@ function VerifyEmailInner() {
       {state === "error" && (
         <>
           <div className="inline-flex size-10 items-center justify-center rounded-full bg-destructive/15 text-destructive">
-            <AlertCircle className="size-5" />
+            <AnimatedIcon kind="alert" active className="size-5" />
           </div>
           <div className="space-y-2">
             <h1 className="text-[28px] font-semibold tracking-tight text-foreground">

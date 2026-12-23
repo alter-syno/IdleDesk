@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { CompleteProfileModal } from "@/Components/Dialogs/CompleteProfileModal";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
-import { PageTransition, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
+import { PageReveal, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { CommandMenu } from "@/Components/Shell/CommandMenu";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
@@ -563,7 +563,7 @@ export function AppShell({ user, cloudinaryEnabled, children }: AppShellProps) {
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
-          <PageTransition routeKey={pathname}>{children}</PageTransition>
+          <PageReveal routeKey={pathname}>{children}</PageReveal>
         </main>
       </div>
 

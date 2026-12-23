@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertCircle, ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { AuthShell } from "@/Components/Shell/AuthShell";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
@@ -75,7 +75,7 @@ function ForgotPasswordContent() {
     return (
       <div className="w-full space-y-5">
         <div className="inline-flex size-10 items-center justify-center rounded-full bg-ready/15 text-ready">
-          <CheckCircle2 className="size-5" />
+          <AnimatedIcon kind="check-circle" active className="size-5" />
         </div>
         <div className="space-y-2">
           <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
@@ -92,7 +92,7 @@ function ForgotPasswordContent() {
             role="alert"
             className="flex items-start gap-2 rounded-[12px] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive"
           >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <AnimatedIcon kind="alert" className="mt-0.5 size-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -106,7 +106,7 @@ function ForgotPasswordContent() {
             onClick={() => sendReset(email.trim())}
             className="h-10 gap-1.5 rounded-[12px] text-[13px]"
           >
-            <RotateCcw className="size-3.5" />
+            <AnimatedIcon kind="rotate-ccw" className="size-3.5" />
             {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend link"}
           </ActionButton>
           <Link
@@ -136,7 +136,7 @@ function ForgotPasswordContent() {
           role="alert"
           className="flex items-start gap-2.5 rounded-[12px] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <AnimatedIcon kind="alert" className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -173,7 +173,7 @@ function ForgotPasswordContent() {
           className="h-10 w-full gap-1.5 rounded-[12px] text-[14px]"
         >
           <span>Send reset link</span>
-          <ArrowRight className="size-4" />
+          <AnimatedIcon kind="arrow-right" className="size-4" />
         </ActionButton>
       </form>
 

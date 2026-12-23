@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { Button, type buttonVariants } from "@/Components/Ui/Button";
-import type { VariantProps } from "class-variance-authority";
 import type { Button as ButtonPrimitive } from "@base-ui/react/button";
+import type { VariantProps } from "class-variance-authority";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { usePathname } from "next/navigation";
+import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { Button, type buttonVariants } from "@/Components/Ui/Button";
 import {
   LIST_CONTAINER_VARIANTS,
   LIST_ITEM_VARIANTS,
@@ -29,7 +29,17 @@ export function PageTransition({
   const reduced = useReducedMotion();
 
   if (reduced) {
-    return <div className={className}>{children}</div>;
+    return (
+      <motion.div
+        key={routeKey}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: MOTION_DURATION.fast }}
+        className={className}
+      >
+        {children}
+      </motion.div>
+    );
   }
 
   return (
@@ -45,6 +55,84 @@ export function PageTransition({
   );
 }
 
+export function PageReveal({
+  loading = false,
+  skeleton,
+  routeKey,
+  className,
+  children,
+}: {
+  loading?: boolean;
+  skeleton?: ReactNode;
+  routeKey?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const reduced = useReducedMotion();
+  const key = routeKey ?? pathname ?? "page";
+
+  const items = Children.toArray(children);
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {loading && skeleton ? (
+        <motion.div
+          key={`${key}-skeleton`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: MOTION_EASE.out }}
+          className={className}
+        >
+          {skeleton}
+        </motion.div>
+      ) : (
+        <motion.div
+          key={`${key}-content`}
+          initial="hidden"
+          animate="show"
+          variants={{
+            hidden: { opacity: 0 },
+            show: {
+              opacity: 1,
+              transition: {
+                duration: 0.25,
+                ease: MOTION_EASE.out,
+                staggerChildren: reduced ? 0 : 0.04,
+              },
+            },
+          }}
+          className={className}
+        >
+          {items.map((child, idx) => {
+            const itemKey =
+              isValidElement(child) && child.key != null ? String(child.key) : `reveal-${idx}`;
+            return (
+              <motion.div
+                key={itemKey}
+                variants={{
+                  hidden: reduced ? { opacity: 0 } : { opacity: 0, y: 8 },
+                  show: {
+                    opacity: 1,
+                    y: 0,
+                    transition: {
+                      duration: reduced ? 0.16 : 0.24,
+                      ease: MOTION_EASE.out,
+                    },
+                  },
+                }}
+              >
+                {child}
+              </motion.div>
+            );
+          })}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function SkeletonCrossfade({
   loading,
   skeleton,
@@ -56,37 +144,10 @@ export function SkeletonCrossfade({
   children: ReactNode;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
-
-  if (reduced) {
-    return <div className={className}>{loading ? skeleton : children}</div>;
-  }
-
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {loading ? (
-        <motion.div
-          key="skeleton"
-          initial={{ opacity: 0.6 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
-          className={className}
-        >
-          {skeleton}
-        </motion.div>
-      ) : (
-        <motion.div
-          key="content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: MOTION_DURATION.normal, ease: MOTION_EASE.out }}
-          className={className}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <PageReveal loading={loading} skeleton={skeleton} className={className}>
+      {children}
+    </PageReveal>
   );
 }
 
@@ -188,7 +249,7 @@ export function ActionButton({
               transition={{ duration: MOTION_DURATION.instant }}
               className="inline-flex items-center gap-1.5"
             >
-              <Loader2 className="size-3.5 animate-spin" />
+              <AnimatedIcon kind="loader" active className="size-3.5" />
               {children}
             </motion.span>
           ) : isSuccess ? (
@@ -200,7 +261,7 @@ export function ActionButton({
               transition={{ duration: MOTION_DURATION.instant }}
               className="inline-flex items-center gap-1.5"
             >
-              <Check className="size-3.5 text-ready" />
+              <AnimatedIcon kind="check" active className="size-3.5 text-ready" />
               {children}
             </motion.span>
           ) : (
@@ -223,43 +284,46 @@ export function ActionButton({
 
 export function ResetReadyPulse({
   ready,
-  className,
   children,
+  className,
 }: {
   ready: boolean;
-  className?: string;
   children: ReactNode;
+  className?: string;
 }) {
   const reduced = useReducedMotion();
-  const prevReady = useRef<boolean>(ready);
-  const [pulseKey, setPulseKey] = useState(0);
+  const prevReadyRef = useRef(ready);
+  const [pulsing, setPulsing] = useState(false);
 
   useEffect(() => {
-    if (!prevReady.current && ready) {
-      setPulseKey((k) => k + 1);
+    if (!prevReadyRef.current && ready && !reduced) {
+      const startId = window.setTimeout(() => setPulsing(true), 0);
+      const endId = window.setTimeout(() => setPulsing(false), 700);
+      prevReadyRef.current = ready;
+      return () => {
+        window.clearTimeout(startId);
+        window.clearTimeout(endId);
+      };
     }
-    prevReady.current = ready;
-  }, [ready]);
+    prevReadyRef.current = ready;
+  }, [ready, reduced]);
 
   return (
-    <div className={cn("relative inline-flex shrink-0", className)}>
-      {pulseKey > 0 && !reduced ? (
+    <motion.div
+      animate={pulsing ? { scale: [1, 1.12, 1] } : { scale: 1 }}
+      transition={{ duration: MOTION_DURATION.pulse, ease: MOTION_EASE.out }}
+      className={cn("relative inline-flex", className)}
+    >
+      {children}
+      {pulsing ? (
         <motion.span
-          key={pulseKey}
           aria-hidden="true"
-          initial={{ opacity: 0.75, scale: 1 }}
-          animate={{ opacity: 0, scale: 1.75 }}
+          initial={{ opacity: 0.65, scale: 0.9 }}
+          animate={{ opacity: 0, scale: 1.5 }}
           transition={{ duration: MOTION_DURATION.pulse, ease: MOTION_EASE.out }}
-          className="pointer-events-none absolute inset-0 rounded-full border-2 border-ready"
+          className="pointer-events-none absolute inset-0 rounded-[8px] border-2 border-ready"
         />
       ) : null}
-      <motion.div
-        key={`logo-${pulseKey}`}
-        animate={pulseKey > 0 && !reduced ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-        transition={{ duration: MOTION_DURATION.slow, ease: MOTION_EASE.out }}
-      >
-        {children}
-      </motion.div>
-    </div>
+    </motion.div>
   );
 }

@@ -1,10 +1,11 @@
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { DemoResetRail } from "@/Components/Landing/DemoResetRail";
 import { LandingStorySections } from "@/Components/Landing/LandingStorySections";
 import { ScrollTimelineDemo } from "@/Components/Landing/ScrollTimelineDemo";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { ThemeSwitch } from "@/Components/Shell/ThemeSwitch";
 import { Button } from "@/Components/Ui/Button";
 import { getPublicEnv } from "@/Lib/Config/Public";
@@ -79,46 +80,48 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-        <section className="max-w-2xl space-y-2.5">
-          <h1 className="text-[28px] font-semibold tracking-tight sm:text-[40px] sm:leading-[1.12]">
-            Know when your AI coding limits reset.
-          </h1>
-          <p className="text-[16px] text-muted-foreground">
-            Track 5-hour windows and weekly quotas across Claude Code, Cursor, Codex, and
-            Antigravity in one calm reset rail.
-          </p>
-        </section>
-
-        <DemoResetRail />
-
-        <ScrollTimelineDemo />
-
-        <LandingStorySections />
-
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-border bg-secondary/50 px-6 py-5">
-          <div>
-            <h2 className="text-[20px] font-semibold tracking-tight">
-              Ready to track your agents?
-            </h2>
-            <p className="text-[14px] text-muted-foreground">
-              Sign in with Google or email to save your timers and enable alerts.
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+        <PageReveal className="flex flex-col gap-6">
+          <section className="max-w-2xl space-y-2.5">
+            <h1 className="text-[28px] font-semibold tracking-tight sm:text-[40px] sm:leading-[1.12]">
+              Know when your AI coding limits reset.
+            </h1>
+            <p className="text-[16px] text-muted-foreground">
+              Track 5-hour windows and weekly quotas across Claude Code, Cursor, Codex, and
+              Antigravity in one calm reset rail.
             </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link href="/sign-in">
-              <Button size="lg">
-                Sign in
-                <ArrowRight className="size-4" />
-              </Button>
-            </Link>
-            <Link href="/sign-up">
-              <Button variant="outline" size="lg">
-                Create account
-              </Button>
-            </Link>
-          </div>
-        </section>
+          </section>
+
+          <DemoResetRail />
+
+          <ScrollTimelineDemo />
+
+          <LandingStorySections />
+
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-border bg-secondary/50 px-6 py-5">
+            <div>
+              <h2 className="text-[20px] font-semibold tracking-tight">
+                Ready to track your agents?
+              </h2>
+              <p className="text-[14px] text-muted-foreground">
+                Sign in with Google or email to save your timers and enable alerts.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link href="/sign-in">
+                <Button size="lg">
+                  Sign in
+                  <AnimatedIcon kind="arrow-right" className="size-4" />
+                </Button>
+              </Link>
+              <Link href="/sign-up">
+                <Button variant="outline" size="lg">
+                  Create account
+                </Button>
+              </Link>
+            </div>
+          </section>
+        </PageReveal>
       </main>
     </div>
   );

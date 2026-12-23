@@ -24,8 +24,8 @@ import { ResetRail, type RailTarget } from "@/Components/Limits/ResetRail";
 import {
   AnimatedList,
   AnimatedListItem,
+  PageReveal,
   ResetReadyPulse,
-  SkeletonCrossfade,
 } from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
@@ -348,33 +348,25 @@ export function DashboardView() {
     router.push(`/agents/${encodeURIComponent(target.agent.id)}`);
   }
 
-  if (loading) {
-    return (
-      <SkeletonCrossfade loading={loading} skeleton={<DashboardSkeleton />}>
-        <div />
-      </SkeletonCrossfade>
-    );
-  }
-
-  if (error) {
+  if (!loading && error) {
     return (
       <div className="rounded-[20px] border border-border bg-card p-6 text-center">
-        <AlertCircle className="mx-auto size-6 text-destructive" />
+        <AnimatedIcon kind="alert" active className="mx-auto size-6 text-destructive" />
         <p className="mt-2 text-[14px] font-medium">{error}</p>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Check your connection or retry loading your agent timers.
         </p>
         <Button type="button" variant="outline" size="sm" className="mt-4" onClick={loadData}>
-          <RefreshCw className="size-3.5" />
+          <AnimatedIcon kind="refresh" className="size-3.5" />
           Retry
         </Button>
       </div>
     );
   }
 
-  if (agents.length === 0) {
+  if (!loading && agents.length === 0) {
     return (
-      <div className="space-y-6">
+      <PageReveal className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
@@ -382,7 +374,7 @@ export function DashboardView() {
           </div>
           <Link href="/agents/new">
             <Button size="sm">
-              <Plus className="size-4" />
+              <AnimatedIcon kind="plus" className="size-4" />
               Add timer
             </Button>
           </Link>
@@ -403,12 +395,12 @@ export function DashboardView() {
           </p>
           <Link href="/agents/new" className="mt-4 inline-flex">
             <Button>
-              <Plus className="size-4" />
+              <AnimatedIcon kind="plus" className="size-4" />
               Add your first agent
             </Button>
           </Link>
         </div>
-      </div>
+      </PageReveal>
     );
   }
 
@@ -472,13 +464,13 @@ export function DashboardView() {
           };
 
   return (
-    <div className="space-y-6">
+    <PageReveal loading={loading} skeleton={<DashboardSkeleton />} className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h1 className="text-[28px] font-semibold tracking-tight">Dashboard</h1>
             <Tooltip content="Track 5-hour rolling windows and fixed weekly/monthly reset schedules in one view.">
-              <Info className="size-4 text-muted-foreground" />
+              <AnimatedIcon kind="info" className="size-4 text-muted-foreground" />
             </Tooltip>
           </div>
           <p className="text-[14px] text-muted-foreground">{statusHeadline}</p>
@@ -492,7 +484,7 @@ export function DashboardView() {
               disabled={headerLimitAction.disabled}
               onClick={headerLimitAction.onClick}
             >
-              <Flame className="size-4 text-soon" />
+              <AnimatedIcon kind="flame" className="size-4 text-soon" />
               {headerLimitAction.label}
             </Button>
           </Tooltip>
@@ -831,6 +823,6 @@ export function DashboardView() {
           if (!open && !savingFixed) setConfirmFixedOpen(false);
         }}
       />
-    </div>
+    </PageReveal>
   );
 }

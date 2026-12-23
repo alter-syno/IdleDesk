@@ -1,8 +1,8 @@
 "use client";
 
-import { Flame, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ResetRail } from "@/Components/Limits/ResetRail";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
 import type { Agent } from "@/Types/Contract";
@@ -136,12 +136,12 @@ export function DemoResetRail() {
         </div>
         <div className="flex items-center gap-2">
           <Button type="button" size="sm" onClick={handleHitLimit} disabled={isClaudeCooling}>
-            <Flame className="size-4" />
+            <AnimatedIcon kind="flame" className="size-4" />
             {isClaudeCooling ? "5-hour timer running" : "I hit my limit"}
           </Button>
           {isClaudeCooling ? (
             <Button type="button" size="sm" variant="outline" onClick={handleResetDemo}>
-              <RotateCcw className="size-3.5" />
+              <AnimatedIcon kind="rotate-ccw" className="size-3.5" />
               Reset demo
             </Button>
           ) : null}

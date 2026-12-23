@@ -6,11 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
-import {
-  AnimatedList,
-  AnimatedListItem,
-  SkeletonCrossfade,
-} from "@/Components/Motion/MotionPrimitives";
+import { AnimatedList, AnimatedListItem, PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { Badge } from "@/Components/Ui/Badge";
 import { Button } from "@/Components/Ui/Button";
 import { NotificationsSkeleton } from "@/Components/Ui/PageSkeletons";
@@ -100,16 +96,8 @@ export function NotificationsView() {
     }
   }
 
-  if (loading) {
-    return (
-      <SkeletonCrossfade loading={loading} skeleton={<NotificationsSkeleton />}>
-        <div />
-      </SkeletonCrossfade>
-    );
-  }
-
   return (
-    <div className="space-y-6">
+    <PageReveal loading={loading} skeleton={<NotificationsSkeleton />} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Notifications</h1>
@@ -222,6 +210,6 @@ export function NotificationsView() {
           if (!open && !clearing) setClearConfirmOpen(false);
         }}
       />
-    </div>
+    </PageReveal>
   );
 }

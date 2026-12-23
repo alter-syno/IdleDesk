@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
 import { useState, type ComponentProps, type KeyboardEvent } from "react";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { Input } from "@/Components/Ui/Input";
@@ -50,7 +49,7 @@ export function PasswordInput({
       </div>
       {showCapsLockWarning && capsLock && (
         <p className="flex items-center gap-1.5 text-[12px] text-soon" role="status">
-          <AlertTriangle className="size-3.5 shrink-0" />
+          <AnimatedIcon kind="alert-triangle" active className="size-3.5 shrink-0" />
           Caps Lock is on
         </p>
       )}

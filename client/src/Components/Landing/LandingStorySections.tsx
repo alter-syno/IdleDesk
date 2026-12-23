@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowRight, Bell, ChevronDown, Code2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { Badge } from "@/Components/Ui/Badge";
 import { MOTION_DURATION, MOTION_EASE } from "@/Lib/Motion";
 import { cn } from "@/Lib/Utils";
@@ -53,7 +53,7 @@ export function LandingStorySections() {
         <div className="flex min-w-0 flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Bell className="size-4 text-primary" />
+              <AnimatedIcon kind="bell" className="size-4 text-primary" />
               <h2 className="text-[16px] font-semibold">Alerts before you stall</h2>
             </div>
             <p className="text-[14px] text-muted-foreground">
@@ -76,7 +76,7 @@ export function LandingStorySections() {
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Code2 className="size-4 text-primary" />
+              <AnimatedIcon kind="code" className="size-4 text-primary" />
               <h2 className="text-[16px] font-semibold">Embeddable widget</h2>
               <Badge variant="outline">Demo</Badge>
             </div>
@@ -153,10 +153,12 @@ export function LandingStorySections() {
                       <p className="truncate text-[13px] text-muted-foreground">{guide.summary}</p>
                     </div>
                   </div>
-                  <ChevronDown
+                  <AnimatedIcon
+                    kind="chevron-down"
+                    open={isOpen}
                     className={cn(
-                      "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
-                      isOpen && "rotate-180 text-foreground"
+                      "size-4 shrink-0 text-muted-foreground transition-colors",
+                      isOpen && "text-foreground"
                     )}
                   />
                 </button>
@@ -176,7 +178,7 @@ export function LandingStorySections() {
                           className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                         >
                           Read guide
-                          <ArrowRight className="size-3.5" />
+                          <AnimatedIcon kind="arrow-right" className="size-3.5" />
                         </Link>
                       </div>
                     </motion.div>

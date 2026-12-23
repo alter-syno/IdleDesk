@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
-import { SlidingIndicator, SkeletonCrossfade } from "@/Components/Motion/MotionPrimitives";
+import { PageReveal, SlidingIndicator } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
 import { ComboboxSelect } from "@/Components/Ui/ComboboxSelect";
 import { DatePicker, DateTimePicker } from "@/Components/Ui/DateTimePicker";
@@ -301,16 +301,12 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
     }
   }
 
-  if (loading) {
-    return (
-      <SkeletonCrossfade loading={loading} skeleton={<AgentWizardSkeleton />}>
-        <div />
-      </SkeletonCrossfade>
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <PageReveal
+      loading={loading}
+      skeleton={<AgentWizardSkeleton />}
+      className="mx-auto max-w-2xl space-y-6"
+    >
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">
@@ -635,6 +631,6 @@ export function AgentWizard({ mode, agentId, cloudinaryEnabled }: AgentWizardPro
         onConfirm={handleConfirmSubmit}
         onOpenChange={setConfirmOpen}
       />
-    </div>
+    </PageReveal>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore, type MouseEvent } from "react";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { MOTION_SPRING } from "@/Lib/Motion";
 import { cn } from "@/Lib/Utils";
 
@@ -78,7 +78,7 @@ export function ThemeSwitch() {
           !isDark ? "text-foreground" : "text-muted-foreground"
         )}
       >
-        <Sun className="size-3.5" />
+        <AnimatedIcon kind="sun" active={!isDark} className="size-3.5" />
       </span>
       <span
         className={cn(
@@ -86,7 +86,7 @@ export function ThemeSwitch() {
           isDark ? "text-foreground" : "text-muted-foreground"
         )}
       >
-        <Moon className="size-3.5" />
+        <AnimatedIcon kind="moon" active={isDark} className="size-3.5" />
       </span>
     </button>
   );

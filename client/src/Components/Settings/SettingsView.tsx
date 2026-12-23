@@ -9,7 +9,7 @@ import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { ReauthDialog } from "@/Components/Dialogs/ReauthDialog";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
 import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
-import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
+import { ActionButton, PageReveal, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
 import { ComboboxSelect } from "@/Components/Ui/ComboboxSelect";
 import { Input } from "@/Components/Ui/Input";
@@ -238,12 +238,12 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
     }
   }
 
-  if (loading) {
-    return <SettingsSkeleton />;
-  }
-
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <PageReveal
+      loading={loading}
+      skeleton={<SettingsSkeleton />}
+      className="mx-auto max-w-2xl space-y-8"
+    >
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
@@ -569,6 +569,6 @@ export function SettingsView({ cloudinaryEnabled }: { cloudinaryEnabled: boolean
           }
         }}
       />
-    </div>
+    </PageReveal>
   );
 }

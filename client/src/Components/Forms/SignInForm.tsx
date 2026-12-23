@@ -1,12 +1,12 @@
 "use client";
 
-import { AlertCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import { GoogleIcon } from "@/Components/Shell/GoogleIcon";
@@ -130,7 +130,7 @@ export function SignInForm({
           role="alert"
           className="flex items-start gap-2.5 rounded-[12px] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <AnimatedIcon kind="alert" className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -238,7 +238,7 @@ export function SignInForm({
             className="h-10 w-full gap-1.5 rounded-[12px] text-[14px]"
           >
             <span>Sign in</span>
-            <ArrowRight className="size-4" />
+            <AnimatedIcon kind="arrow-right" className="size-4" />
           </ActionButton>
         </form>
       )}

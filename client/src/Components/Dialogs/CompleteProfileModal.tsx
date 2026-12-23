@@ -1,15 +1,5 @@
 "use client";
 
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Info,
-  Lock,
-  Sparkles,
-  UserCheck,
-} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -17,6 +7,7 @@ import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
 import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import { AuthLayout } from "@/Components/Shell/AuthShell";
@@ -154,12 +145,12 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
-            <Sparkles className="size-3 text-primary" />
+            <AnimatedIcon kind="sparkles" className="size-3 text-primary" />
             Step {step} of 3
           </span>
           <Tooltip content="All fields are required so you can sign in with either Google or your password and receive personalized alerts.">
             <span className="inline-flex cursor-help items-center gap-1 text-xs text-muted-foreground">
-              <Info className="size-3.5" />
+              <AnimatedIcon kind="info" className="size-3.5" />
               Why is this required?
             </span>
           </Tooltip>
@@ -186,7 +177,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
             <div className="flex items-center gap-1.5">
               <Label htmlFor="cp-name">Display name</Label>
               <Tooltip content="Shown in the sidebar and in your email alert greetings.">
-                <Info className="size-3 text-muted-foreground" />
+                <AnimatedIcon kind="info" className="size-3 text-muted-foreground" />
               </Tooltip>
             </div>
             <Input
@@ -208,7 +199,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
               <div className="flex items-center gap-1.5">
                 <Label htmlFor="cp-username">Username</Label>
                 <Tooltip content="3–30 lowercase letters, numbers, underscores, or hyphens.">
-                  <Info className="size-3 text-muted-foreground" />
+                  <AnimatedIcon kind="info" className="size-3 text-muted-foreground" />
                 </Tooltip>
               </div>
               {username.length > 0 && (
@@ -243,7 +234,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
 
           <Button type="submit" className="h-10 w-full rounded-[12px]">
             Continue
-            <ArrowRight className="size-4" />
+            <AnimatedIcon kind="arrow-right" className="size-4" />
           </Button>
         </form>
       )}
@@ -251,7 +242,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
       {step === 2 && (
         <form onSubmit={handleNextFromStep2} noValidate className="space-y-4">
           <div className="flex items-start gap-2 rounded-[10px] border border-border bg-muted/40 p-2.5 text-xs text-muted-foreground">
-            <Lock className="mt-0.5 size-3.5 shrink-0 text-foreground" />
+            <AnimatedIcon kind="lock" className="mt-0.5 size-3.5 shrink-0 text-foreground" />
             <span>
               Set a password (12+ characters) for sensitive actions like deleting your account or
               managing embed tokens.
@@ -280,7 +271,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
                   hasLength ? "text-ready" : "text-muted-foreground"
                 )}
               >
-                <Check className="size-3.5" />
+                <AnimatedIcon kind="check" active={hasLength} className="size-3.5" />
                 At least 12 characters
               </li>
               <li
@@ -289,7 +280,11 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
                   password.length > 0 && withinMax ? "text-ready" : "text-muted-foreground"
                 )}
               >
-                <Check className="size-3.5" />
+                <AnimatedIcon
+                  kind="check"
+                  active={password.length > 0 && withinMax}
+                  className="size-3.5"
+                />
                 Up to 128 characters
               </li>
             </ul>
@@ -327,12 +322,12 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
                 setStep(1);
               }}
             >
-              <ArrowLeft className="size-4" />
+              <AnimatedIcon kind="arrow-left" className="size-4" />
               Back
             </Button>
             <Button type="submit" className="h-10 flex-1 rounded-[12px]">
               Continue
-              <ArrowRight className="size-4" />
+              <AnimatedIcon kind="arrow-right" className="size-4" />
             </Button>
           </div>
         </form>
@@ -364,7 +359,11 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
                   </p>
                 </div>
                 {image === user.image ? (
-                  <CheckCircle2 className="size-4 shrink-0 text-primary" />
+                  <AnimatedIcon
+                    kind="check-circle"
+                    active
+                    className="size-4 shrink-0 text-primary"
+                  />
                 ) : null}
               </button>
             ) : null}
@@ -395,7 +394,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
                 setStep(2);
               }}
             >
-              <ArrowLeft className="size-4" />
+              <AnimatedIcon kind="arrow-left" className="size-4" />
               Back
             </Button>
             <ActionButton
@@ -404,7 +403,7 @@ function CompleteProfileContent({ user, cloudinaryEnabled }: CompleteProfileModa
               status={submitStatus}
               className="h-10 flex-1 rounded-[12px]"
             >
-              <UserCheck className="size-4" />
+              <AnimatedIcon kind="user-check" className="size-4" />
               Finish setup
             </ActionButton>
           </div>

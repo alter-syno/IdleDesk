@@ -1,10 +1,10 @@
 "use client";
 
-import { Flame, RotateCcw } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AgentLogo } from "@/Components/Agents/AgentLogo";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import type { DialAgentRing } from "@/Components/Shell/ResetDialCanvas";
 import { Button } from "@/Components/Ui/Button";
@@ -354,7 +354,7 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
               onClick={handleHitLimit}
               className="h-7 gap-1.5 rounded-[8px] px-2.5 text-[12px]"
             >
-              <Flame className="size-3.5 text-soon" />
+              <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
               Hit my limit
             </Button>
           </div>
@@ -383,7 +383,7 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
           onClick={handleResetDemo}
           className="inline-flex items-center gap-1.5 rounded-[10px] border border-border bg-background px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
-          <RotateCcw className="size-3" />
+          <AnimatedIcon kind="rotate-ccw" className="size-3" />
           Reset demo
         </button>
       </div>
@@ -451,7 +451,7 @@ export function ResetDial({ compact = false }: { compact?: boolean }) {
             onClick={handleHitLimit}
             className="gap-1.5 rounded-[10px]"
           >
-            <Flame className="size-4 text-soon" />
+            <AnimatedIcon kind="flame" className="size-4 text-soon" />
             Hit my limit
           </Button>
         </div>

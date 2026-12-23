@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { ReauthDialog } from "@/Components/Dialogs/ReauthDialog";
 import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
+import { PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { Button } from "@/Components/Ui/Button";
 import { Input } from "@/Components/Ui/Input";
 import { Label } from "@/Components/Ui/Label";
@@ -240,12 +241,12 @@ Script.complete();`;
     toast.success("Downloaded token JSON");
   }
 
-  if (loading) {
-    return <EmbedsSkeleton />;
-  }
-
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <PageReveal
+      loading={loading}
+      skeleton={<EmbedsSkeleton />}
+      className="mx-auto max-w-3xl space-y-6"
+    >
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Embeds & Widgets</h1>
         <p className="text-sm text-muted-foreground">
@@ -567,6 +568,6 @@ Script.complete();`;
         onConfirm={() => handleRevokeConfirm()}
         onOpenChange={setRevokeConfirmOpen}
       />
-    </div>
+    </PageReveal>
   );
 }

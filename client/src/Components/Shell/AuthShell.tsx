@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PageReveal } from "@/Components/Motion/MotionPrimitives";
 import { AuthDialProvider } from "@/Components/Shell/AuthDialContext";
 import { BrandMark } from "@/Components/Shell/BrandMark";
 import { ResetDial } from "@/Components/Shell/ResetDial";
@@ -51,7 +52,7 @@ export function AuthLayout({
             )}
 
             <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-10">
-              <div className="mx-auto w-full max-w-[440px]">{children}</div>
+              <PageReveal className="mx-auto w-full max-w-[440px]">{children}</PageReveal>
             </main>
           </div>
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -9,6 +8,7 @@ import { toast } from "sonner";
 import { PasswordInput } from "@/Components/Dialogs/PasswordInput";
 import { AvatarPicker } from "@/Components/Forms/AvatarPicker";
 import { ProfilePictureEditor } from "@/Components/Forms/ProfilePictureEditor";
+import { AnimatedIcon } from "@/Components/Motion/AnimatedIcon";
 import { ActionButton, type ActionStatus } from "@/Components/Motion/MotionPrimitives";
 import { useAuthDial } from "@/Components/Shell/AuthDialContext";
 import { GoogleIcon } from "@/Components/Shell/GoogleIcon";
@@ -217,7 +217,7 @@ export function SignUpForm({
     return (
       <div className="space-y-4">
         <div className="inline-flex size-10 items-center justify-center rounded-full bg-ready/15 text-ready">
-          <CheckCircle2 className="size-5" />
+          <AnimatedIcon kind="check-circle" active className="size-5" />
         </div>
         <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
           Check your email
@@ -289,7 +289,7 @@ export function SignUpForm({
           role="alert"
           className="flex items-start gap-2.5 rounded-[12px] border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <AnimatedIcon kind="alert" className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -377,7 +377,7 @@ export function SignUpForm({
 
           <Button type="submit" className="h-10 w-full gap-1.5 rounded-[12px] text-[14px]">
             Continue
-            <ArrowRight className="size-4" />
+            <AnimatedIcon kind="arrow-right" className="size-4" />
           </Button>
         </form>
       )}
@@ -406,7 +406,7 @@ export function SignUpForm({
                   hasLength ? "text-ready" : "text-muted-foreground"
                 )}
               >
-                <Check className="size-3.5" />
+                <AnimatedIcon kind="check" active={hasLength} className="size-3.5" />
                 At least 12 characters
               </li>
               <li
@@ -415,7 +415,11 @@ export function SignUpForm({
                   password.length > 0 && withinMax ? "text-ready" : "text-muted-foreground"
                 )}
               >
-                <Check className="size-3.5" />
+                <AnimatedIcon
+                  kind="check"
+                  active={password.length > 0 && withinMax}
+                  className="size-3.5"
+                />
                 Up to 128 characters
               </li>
             </ul>
@@ -454,12 +458,12 @@ export function SignUpForm({
               onClick={() => setStep(1)}
               className="h-10 gap-1.5 rounded-[12px]"
             >
-              <ArrowLeft className="size-4" />
+              <AnimatedIcon kind="arrow-left" className="size-4" />
               Back
             </Button>
             <Button type="submit" className="h-10 flex-1 gap-1.5 rounded-[12px] text-[14px]">
               Continue
-              <ArrowRight className="size-4" />
+              <AnimatedIcon kind="arrow-right" className="size-4" />
             </Button>
           </div>
         </form>
@@ -485,7 +489,7 @@ export function SignUpForm({
               onClick={() => setStep(2)}
               className="h-10 gap-1.5 rounded-[12px]"
             >
-              <ArrowLeft className="size-4" />
+              <AnimatedIcon kind="arrow-left" className="size-4" />
               Back
             </Button>
             <ActionButton
