@@ -217,12 +217,12 @@ pub fn render_email_batch(
 
     let logo_html = match &config.email_logo_url {
         Some(url) => format!(
-            "<img src=\"{}\" alt=\"{}\" width=\"28\" height=\"28\" style=\"display:block;width:28px;height:28px;border-radius:8px;border:0;\" />",
+            "<img src=\"{}\" alt=\"{}\" width=\"24\" height=\"24\" style=\"display:block;width:24px;height:24px;border-radius:6px;border:0;\" />",
             escape_html(url),
             escape_html(app_name)
         ),
         None => format!(
-            "<span style=\"display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background-color:#2452F5;color:#FFFFFF;font-size:14px;font-weight:700;\">{}</span>",
+            "<span style=\"display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;background-color:#2452F5;color:#FFFFFF;font-size:13px;font-weight:700;\">{}</span>",
             escape_html(&app_name.chars().take(1).collect::<String>())
         ),
     };
@@ -252,17 +252,17 @@ pub fn render_email_batch(
         };
 
         items_html.push_str(&format!(
-            "<div style=\"background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:20px;padding:24px;margin-bottom:14px;\">\
-             <span style=\"display:inline-block;padding:4px 10px;border-radius:9999px;background-color:{badge_bg};color:{badge_color};font-size:12px;font-weight:600;line-height:16px;margin-bottom:12px;\">{badge_label}</span>\
-             <p style=\"margin:0 0 6px 0;font-size:18px;line-height:24px;font-weight:700;color:#101114;\">{}</p>\
-             <p style=\"margin:0 0 16px 0;font-size:14px;line-height:22px;color:#5F6470;\">{}</p>\
-             <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 18px 0;border:1px solid #E5E7EB;border-radius:12px;background-color:#F3F4F6;border-collapse:separate;\">\
-             <tr><td style=\"padding:10px 14px 6px;font-size:12px;color:#5F6470;font-weight:500;\">Limit</td>\
-             <td align=\"right\" style=\"padding:10px 14px 6px;font-size:13px;color:#101114;font-weight:600;\">{}</td></tr>\
-             <tr><td style=\"padding:6px 14px 10px;font-size:12px;color:#5F6470;font-weight:500;border-top:1px solid #E5E7EB;\">Local reset time</td>\
-             <td align=\"right\" style=\"padding:6px 14px 10px;font-size:13px;color:#101114;font-weight:600;font-variant-numeric:tabular-nums;border-top:1px solid #E5E7EB;\">{}</td></tr>\
+            "<div style=\"background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:18px;margin-bottom:10px;\">\
+             <span style=\"display:inline-block;padding:3px 8px;border-radius:9999px;background-color:{badge_bg};color:{badge_color};font-size:11px;font-weight:600;line-height:14px;margin-bottom:10px;\">{badge_label}</span>\
+             <p style=\"margin:0 0 4px 0;font-size:16px;line-height:22px;font-weight:700;color:#101114;\">{}</p>\
+             <p style=\"margin:0 0 12px 0;font-size:13px;line-height:19px;color:#5F6470;\">{}</p>\
+             <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 14px 0;border:1px solid #E5E7EB;border-radius:10px;background-color:#F3F4F6;border-collapse:separate;\">\
+             <tr><td style=\"padding:8px 12px;font-size:12px;color:#5F6470;font-weight:500;\">Limit</td>\
+             <td align=\"right\" style=\"padding:8px 12px;font-size:12px;color:#101114;font-weight:600;\">{}</td></tr>\
+             <tr><td style=\"padding:8px 12px;font-size:12px;color:#5F6470;font-weight:500;border-top:1px solid #E5E7EB;\">Local reset time</td>\
+             <td align=\"right\" style=\"padding:8px 12px;font-size:12px;color:#101114;font-weight:600;font-variant-numeric:tabular-nums;border-top:1px solid #E5E7EB;\">{}</td></tr>\
              </table>\
-             <a href=\"{}\" style=\"display:inline-block;background-color:#2452F5;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:12px;\">Start window</a>\
+             <a href=\"{}\" style=\"display:inline-block;background-color:#2452F5;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:13px;line-height:18px;padding:8px 14px;border-radius:10px;\">Start window</a>\
              </div>",
             escape_html(&item.agent_name),
             escape_html(&lead),
@@ -280,23 +280,23 @@ pub fn render_email_batch(
     let html = format!(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\" /><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\" /></head>\
          <body style=\"margin:0;padding:0;background-color:#F3F4F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101114;\">\
-         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#F3F4F6;padding:28px 12px;\">\
+         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color:#F3F4F6;padding:20px 12px;\">\
          <tr><td align=\"center\">\
-         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;margin:0 auto;\">\
-         <tr><td style=\"padding:0 4px 16px;\">\
+         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:520px;margin:0 auto;\">\
+         <tr><td style=\"padding:0 2px 12px;\">\
          <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>\
          <td style=\"vertical-align:middle;\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr>\
-         <td style=\"vertical-align:middle;padding-right:10px;\">{logo_html}</td>\
-         <td style=\"vertical-align:middle;font-size:16px;font-weight:700;color:#101114;\">{}</td>\
+         <td style=\"vertical-align:middle;padding-right:8px;\">{logo_html}</td>\
+         <td style=\"vertical-align:middle;font-size:15px;font-weight:700;color:#101114;\">{}</td>\
          </tr></table></td>\
-         <td align=\"right\" style=\"vertical-align:middle;font-size:12px;color:#5F6470;font-weight:500;\">Limit Time Scheduler</td>\
+         <td align=\"right\" style=\"vertical-align:middle;font-size:11px;color:#5F6470;font-weight:500;\">Limit Time Scheduler</td>\
          </tr></table>\
          </td></tr>\
          <tr><td>{items_html}</td></tr>\
-         <tr><td style=\"padding-top:6px;\">\
-         <a href=\"{}\" style=\"display:inline-block;background-color:#101114;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:14px;padding:10px 16px;border-radius:12px;\">Open Dashboard</a>\
+         <tr><td style=\"padding-top:4px;\">\
+         <a href=\"{}\" style=\"display:inline-block;background-color:#101114;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:13px;line-height:18px;padding:8px 14px;border-radius:10px;\">Open Dashboard</a>\
          </td></tr>\
-         <tr><td style=\"padding-top:20px;font-size:12px;color:#5F6470;\">\
+         <tr><td style=\"padding-top:14px;font-size:11px;color:#5F6470;\">\
          <a href=\"{}\" style=\"color:#5F6470;text-decoration:underline;\">Unsubscribe from email alerts</a>\
          </td></tr>\
          </table></td></tr></table></body></html>",
@@ -360,7 +360,7 @@ mod tests {
         assert!(subject.contains("is back at its desk"));
         assert!(!html.contains("<Script>"));
         assert!(html.contains("Claude &lt;Script&gt;"));
-        assert!(html.contains("width=\"28\""));
+        assert!(html.contains("width=\"24\""));
         assert!(html.contains("https://app.idledesk.dev/agents/ag-1?start=lim-1"));
         assert!(html.contains("https://app.idledesk.dev/unsubscribe?token=unsub-tok"));
         assert!(text.contains("https://app.idledesk.dev/agents/ag-1?start=lim-1"));
