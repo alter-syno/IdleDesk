@@ -22,15 +22,15 @@ const DigitSlot = memo(function DigitSlot({
   const exitY = direction === "down" ? "100%" : "-100%";
 
   return (
-    <span className="relative inline-flex h-[1.15em] w-[1ch] items-center justify-center overflow-hidden tabular-nums">
+    <span className="relative inline-flex h-[1.15em] w-[1ch] items-center justify-center overflow-hidden align-bottom leading-[1.15em] tabular-nums">
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={char}
-          initial={{ y: enterY, opacity: 0.4 }}
+          initial={{ y: enterY, opacity: 0.5 }}
           animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: exitY, opacity: 0.4 }}
-          transition={{ duration: 0.2, ease: MOTION_EASE.out }}
-          className="inline-block leading-none"
+          exit={{ y: exitY, opacity: 0.5 }}
+          transition={{ duration: 0.16, ease: MOTION_EASE.out }}
+          className="inline-flex h-full w-full items-center justify-center leading-none"
         >
           {char}
         </motion.span>

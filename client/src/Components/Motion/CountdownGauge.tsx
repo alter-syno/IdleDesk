@@ -11,7 +11,6 @@ interface CountdownGaugeProps {
   isReady?: boolean;
   size?: "sm" | "hero";
   className?: string;
-  mobileCenter?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -21,7 +20,6 @@ export function CountdownGauge({
   isReady = false,
   size = "hero",
   className,
-  mobileCenter,
   children,
 }: CountdownGaugeProps) {
   const reduced = Boolean(useReducedMotion());
@@ -98,7 +96,7 @@ export function CountdownGauge({
 
   return (
     <div className={cn("relative flex flex-col items-center gap-3 sm:inline-flex sm:flex-row sm:items-center sm:gap-4", className)}>
-      <div className="relative flex size-[200px] shrink-0 items-center justify-center sm:size-28">
+      <div className="relative flex size-36 shrink-0 items-center justify-center sm:size-28">
         <svg viewBox="0 0 148 148" className="size-full" aria-hidden="true">
           {Array.from({ length: 24 }, (_, idx) => {
             const angle = (idx / 24) * 360;
@@ -157,11 +155,6 @@ export function CountdownGauge({
             <circle cx="74" cy="74" r="3.5" fill={strokeColor} />
           </motion.g>
         </svg>
-        {mobileCenter ? (
-          <div className="pointer-events-none absolute inset-5 flex flex-col items-center justify-center rounded-full bg-card/85 px-2 text-center sm:hidden">
-            {mobileCenter}
-          </div>
-        ) : null}
         {pulseZero ? (
           <motion.span
             initial={{ opacity: 0.7, scale: 0.9 }}
@@ -171,7 +164,7 @@ export function CountdownGauge({
           />
         ) : null}
       </div>
-      {children ? <div className={cn("min-w-0", mobileCenter ? "hidden sm:block" : "")}>{children}</div> : null}
+      {children ? <div className="min-w-0 w-full text-center sm:w-auto sm:text-left">{children}</div> : null}
     </div>
   );
 }

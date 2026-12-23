@@ -391,9 +391,6 @@ export function ResetDial({
                 {inspected.agent.name} · {inspected.limit.scope} (
                 {formatLimitTypeLabel(inspected.limit.type)})
               </p>
-              <p className="font-mono text-[14px] font-semibold tabular-nums text-primary">
-                <RollingNumber text={formatCountdown(inspected.limit.nextResetAt, nowMs)} />
-              </p>
               <p className="text-[11px] text-muted-foreground">
                 Resets {formatLocalDateTime(inspected.limit.nextResetAt, timezone)}
                 {extraCount > 0 ? ` · +${extraCount} more` : ""}

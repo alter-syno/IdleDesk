@@ -202,8 +202,8 @@ export function DashboardCharts({
         </div>
       ) : null}
 
-      <div className="grid gap-[var(--mobile-gap)] sm:gap-4 lg:grid-cols-2">
-        <section className="overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
+      <div className="grid grid-cols-1 gap-[var(--mobile-gap)] sm:gap-4 lg:grid-cols-2">
+        <section className="min-w-0 w-full overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Limits hit per day</h3>
             <Tooltip
@@ -267,7 +267,7 @@ export function DashboardCharts({
           )}
         </section>
 
-        <section className="rounded-[20px] border border-border bg-card p-4 space-y-3">
+        <section className="min-w-0 w-full overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Weekday & hour heatmap</h3>
             <Tooltip content={`Shows which hours and weekdays you hit limits in ${timezone}.`}>
@@ -280,8 +280,8 @@ export function DashboardCharts({
               <p className="sr-only">
                 Weekday and hour heatmap showing limit-hit density across 7 days and 24 hours.
               </p>
-              <div className="overflow-x-auto pb-1">
-                <div className="min-w-[420px] space-y-1">
+              <div className="w-full max-w-full overflow-x-auto pb-1">
+                <div className="min-w-[300px] space-y-1">
                   <div className="grid grid-cols-[36px_repeat(24,minmax(0,1fr))] gap-0.5 text-[10px] text-muted-foreground">
                     <span />
                     {Array.from({ length: 24 }, (_, h) => (
@@ -334,7 +334,7 @@ export function DashboardCharts({
           )}
         </section>
 
-        <section className="overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
+        <section className="min-w-0 w-full overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Time locked out by group</h3>
             <Tooltip content="Total minutes each agent and model group spent cooling down, with overlapping lockouts merged.">
@@ -363,8 +363,8 @@ export function DashboardCharts({
                     <YAxis
                       type="category"
                       dataKey="key"
-                      width={130}
-                      tick={{ fontSize: 11 }}
+                      width={96}
+                      tick={{ fontSize: 10 }}
                       tickLine={false}
                     />
                     <RechartsTooltip
@@ -399,7 +399,7 @@ export function DashboardCharts({
           )}
         </section>
 
-        <section className="overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
+        <section className="min-w-0 w-full overflow-hidden rounded-[var(--mobile-card-radius)] border border-border bg-card p-[var(--mobile-card-pad)] space-y-3 sm:rounded-[20px]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-[14px] font-semibold">Upcoming resets (next 7 days)</h3>
             <Tooltip content="Number of currently cooling timers scheduled to reset on each of the next 7 local days.">
