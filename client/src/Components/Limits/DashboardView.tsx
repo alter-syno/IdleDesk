@@ -241,23 +241,13 @@ export function DashboardView() {
     const allTracked: FlattenedLimit[] = [];
 
     for (const agent of agents) {
-      const hasCoolingHigherCap = agent.limits.some(
-        (other) =>
-          (other.type === "WEEKLY" || other.type === "MONTHLY") &&
-          other.status === "COOLING" &&
-          other.nextResetAt &&
-          new Date(other.nextResetAt).getTime() > nowMs
-      );
       for (const limit of agent.limits) {
         allTracked.push({ agent, limit });
         const isReady =
           limit.status === "READY" ||
           !limit.nextResetAt ||
           new Date(limit.nextResetAt).getTime() <= nowMs;
-        const blockedByHigherCap = limit.type === "FIVE_HOUR" && hasCoolingHigherCap;
-        if (isReady && !blockedByHigherCap && limit.type === "FIVE_HOUR") {
-          ready.push({ agent, limit });
-        } else if (limit.status === "READY" && !limit.nextResetAt && !blockedByHigherCap) {
+        if (isReady) {
           ready.push({ agent, limit });
         } else {
           cooling.push({ agent, limit });
@@ -503,17 +493,6 @@ export function DashboardView() {
     return 30 * 24 * 60 * 60 * 1000;
   }
 
-  function getBlockingCap(agent: Agent, limit: Limit): Limit | undefined {
-    if (limit.type !== "FIVE_HOUR") return undefined;
-    return agent.limits.find(
-      (other) =>
-        (other.type === "WEEKLY" || other.type === "MONTHLY") &&
-        other.status === "COOLING" &&
-        other.nextResetAt &&
-        new Date(other.nextResetAt).getTime() > nowMs
-    );
-  }
-
   const heroResetMs = selectedEntry?.limit.nextResetAt
     ? new Date(selectedEntry.limit.nextResetAt).getTime()
     : null;
@@ -522,9 +501,6 @@ export function DashboardView() {
     selectedEntry.limit.status === "READY" ||
     !heroResetMs ||
     heroResetMs <= nowMs;
-  const heroBlockingCap =
-    selectedEntry && heroIsReady ? getBlockingCap(selectedEntry.agent, selectedEntry.limit) : undefined;
-  const heroUnavailable = Boolean(heroBlockingCap);
   const heroRemainingMs = heroResetMs && !heroIsReady ? Math.max(0, heroResetMs - nowMs) : 0;
   const heroSpanMs = selectedEntry ? getSpanMs(selectedEntry.limit) : 5 * 3600_000;
   const heroRemainingRatio = heroIsReady
@@ -582,41 +558,25 @@ export function DashboardView() {
                         {formatLimitTypeLabel(selectedEntry.limit.type)}
                       </Badge>
                       <Badge
-                        variant={
-                          heroUnavailable
-                            ? "soon"
-                            : heroIsReady
-                              ? "ready"
-                              : heroSoon
-                                ? "soon"
-                                : "outline"
-                        }
+                        variant={heroIsReady ? "ready" : heroSoon ? "soon" : "outline"}
                         className="h-6 text-[12px] sm:h-auto sm:text-[13px]"
                       >
-                        {heroUnavailable
-                          ? "Not available"
-                          : heroIsReady
-                            ? "Ready"
-                            : heroSoon
-                              ? "Soon"
-                              : "Cooling"}
+                        {heroIsReady ? "Ready" : heroSoon ? "Soon" : "Cooling"}
                       </Badge>
                     </div>
                     <p className="mt-0.5 text-[12px] text-muted-foreground sm:text-[13px]">
                       {selectedEntry.limit.scope}
-                      {heroBlockingCap
-                        ? ` · Blocked by ${formatLimitTypeLabel(heroBlockingCap.type)}`
-                        : !heroIsReady
-                          ? ` · Resets ${formatLocalDateTime(selectedEntry.limit.nextResetAt, prefs.timezone)}`
-                          : " · Available now"}
+                      {!heroIsReady
+                        ? ` · Resets ${formatLocalDateTime(selectedEntry.limit.nextResetAt, prefs.timezone)}`
+                        : " · Available now"}
                     </p>
                   </div>
                 </div>
 
                 <CountdownGauge
                   remainingRatio={heroRemainingRatio}
-                  isSoon={heroSoon || heroUnavailable}
-                  isReady={heroIsReady && !heroUnavailable}
+                  isSoon={heroSoon}
+                  isReady={heroIsReady}
                   size="hero"
                   className="w-full"
                 >
@@ -624,11 +584,9 @@ export function DashboardView() {
                     <p className="font-mono text-[26px] font-semibold tracking-tight tabular-nums text-foreground sm:text-[32px]">
                       <RollingNumber
                         text={
-                          heroUnavailable
-                            ? "Not available"
-                            : heroIsReady
-                              ? "Ready now"
-                              : formatCountdown(selectedEntry.limit.nextResetAt, nowMs)
+                          heroIsReady
+                            ? "Ready now"
+                            : formatCountdown(selectedEntry.limit.nextResetAt, nowMs)
                         }
                       />
                     </p>
@@ -636,13 +594,7 @@ export function DashboardView() {
                       <motion.div
                         className={cn(
                           "h-full rounded-full",
-                          heroUnavailable
-                            ? "bg-soon"
-                            : heroIsReady
-                              ? "bg-ready"
-                              : heroSoon
-                                ? "bg-soon"
-                                : "bg-primary"
+                          heroIsReady ? "bg-ready" : heroSoon ? "bg-soon" : "bg-primary"
                         )}
                         animate={{ width: `${heroRemainingPct}%` }}
                         transition={{ duration: 0.35, ease: MOTION_EASE.out }}
@@ -710,8 +662,6 @@ export function DashboardView() {
                                 : null;
                               const limReady =
                                 lim.status === "READY" || !limResetMs || limResetMs <= nowMs;
-                              const limBlocked =
-                                limReady && Boolean(getBlockingCap(selectedEntry.agent, lim));
                               const isSel = lim.id === selectedEntry.limit.id;
                               return (
                                 <button
@@ -734,18 +684,12 @@ export function DashboardView() {
                                   <span
                                     className={cn(
                                       "shrink-0 text-[11px]",
-                                      limBlocked
-                                        ? "text-soon"
-                                        : limReady
-                                          ? "text-ready"
-                                          : "text-muted-foreground"
+                                      limReady ? "text-ready" : "text-muted-foreground"
                                     )}
                                   >
-                                    {limBlocked
-                                      ? "Blocked"
-                                      : limReady
-                                        ? "Ready"
-                                        : formatCountdownNoSeconds(lim.nextResetAt, nowMs)}
+                                    {limReady
+                                      ? "Ready"
+                                      : formatCountdownNoSeconds(lim.nextResetAt, nowMs)}
                                   </span>
                                 </button>
                               );
@@ -830,8 +774,6 @@ export function DashboardView() {
                                   : null;
                                 const isLimReady =
                                   limit.status === "READY" || !rMs || rMs <= nowMs;
-                                const isLimBlocked =
-                                  isLimReady && Boolean(getBlockingCap(agent, limit));
                                 const isSel = limit.id === selectedEntry.limit.id;
                                 return (
                                   <button
@@ -863,18 +805,12 @@ export function DashboardView() {
                                     <span
                                       className={cn(
                                         "shrink-0 text-[11px]",
-                                        isLimBlocked
-                                          ? "text-soon"
-                                          : isLimReady
-                                            ? "text-ready"
-                                            : "text-muted-foreground"
+                                        isLimReady ? "text-ready" : "text-muted-foreground"
                                       )}
                                     >
-                                      {isLimBlocked
-                                        ? "Blocked"
-                                        : isLimReady
-                                          ? "Ready"
-                                          : formatCountdownNoSeconds(limit.nextResetAt, nowMs)}
+                                      {isLimReady
+                                        ? "Ready"
+                                        : formatCountdownNoSeconds(limit.nextResetAt, nowMs)}
                                     </span>
                                   </button>
                                 );
@@ -888,31 +824,9 @@ export function DashboardView() {
                     {selectedEntry.limit.type === "FIVE_HOUR" ? (
                       <Tooltip
                         content={
-                          heroUnavailable
-                            ? "Blocked by active Weekly/Monthly limit"
-                            : !heroIsReady
-                              ? "Available once the current timer finishes"
-                              : "Start 5-hour cooldown"
-                        }
-                      >
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!heroIsReady || heroUnavailable}
-                          className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
-                          onClick={() => setStartTarget(selectedEntry)}
-                        >
-                          <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
-                          {heroUnavailable ? "Blocked" : "I hit my limit"}
-                        </Button>
-                      </Tooltip>
-                    ) : (
-                      <Tooltip
-                        content={
                           !heroIsReady
                             ? "Available once the current timer finishes"
-                            : "Set next reset date & time"
+                            : "Start 5-hour cooldown"
                         }
                       >
                         <Button
@@ -920,6 +834,19 @@ export function DashboardView() {
                           size="sm"
                           variant="outline"
                           disabled={!heroIsReady}
+                          className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
+                          onClick={() => setStartTarget(selectedEntry)}
+                        >
+                          <AnimatedIcon kind="flame" className="size-3.5 text-soon" />
+                          I hit my limit
+                        </Button>
+                      </Tooltip>
+                    ) : (
+                      <Tooltip content="Set or update next reset date & time">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
                           className="h-8 shrink-0 px-2.5 text-[12px] whitespace-nowrap sm:text-[13px]"
                           onClick={() => {
                             setFixedHitTarget(selectedEntry);
@@ -1051,16 +978,6 @@ export function DashboardView() {
               const threshold = prefs.soonMinutes[limit.type] ?? 30;
               const soon = !isReady && isSoon(limit.nextResetAt, nowMs, threshold);
               const today = !isReady && isTodayInTimezone(limit.nextResetAt, nowMs, prefs.timezone);
-              const blockedByHigherCap =
-                isReady && limit.type === "FIVE_HOUR"
-                  ? agent.limits.find(
-                      (other) =>
-                        (other.type === "WEEKLY" || other.type === "MONTHLY") &&
-                        other.status === "COOLING" &&
-                        other.nextResetAt &&
-                        new Date(other.nextResetAt).getTime() > nowMs
-                    )
-                  : undefined;
 
               return (
                 <AnimatedListItem
@@ -1104,17 +1021,7 @@ export function DashboardView() {
                         <Badge className="h-5 px-2 text-[11px] sm:h-auto sm:text-[12px]">
                           {formatLimitTypeLabel(limit.type)}
                         </Badge>
-                        {blockedByHigherCap ? (
-                          <Tooltip
-                            content={`Your 5-hour window is ready, but usage is paused until ${formatLimitTypeLabel(
-                              blockedByHigherCap.type
-                            ).toLowerCase()} resets.`}
-                          >
-                            <Badge variant="soon" className="h-5 px-2 text-[11px] sm:h-auto sm:text-[12px]">
-                              Not available
-                            </Badge>
-                          </Tooltip>
-                        ) : isReady ? (
+                        {isReady ? (
                           <Badge variant="ready" className="h-5 px-2 text-[11px] sm:h-auto sm:text-[12px]">
                             Ready
                           </Badge>
@@ -1132,11 +1039,7 @@ export function DashboardView() {
                       </div>
                       <p className="text-[12px] text-muted-foreground transition-colors group-hover/timer:text-foreground sm:truncate sm:text-[13px]">
                         {limit.scope}
-                        {blockedByHigherCap ? (
-                          <span className="text-soon">
-                            {" · "}Blocked by {formatLimitTypeLabel(blockedByHigherCap.type)}
-                          </span>
-                        ) : !isReady ? (
+                        {!isReady ? (
                           <>
                             {" · "}
                             <span className="transition-colors group-hover/timer:text-primary">
@@ -1161,24 +1064,19 @@ export function DashboardView() {
                       </span>
                     ) : (
                       <span className="text-[12px] font-medium text-muted-foreground sm:hidden">
-                        {blockedByHigherCap ? "Unavailable" : "Available"}
+                        Available
                       </span>
                     )}
 
                     <div className="relative flex items-center gap-0.5 rounded-[10px] border border-border bg-secondary/40 p-0.5">
                       {(() => {
-                        const canStart =
-                          limit.type === "FIVE_HOUR" && isReady && !blockedByHigherCap;
+                        const canStart = limit.type === "FIVE_HOUR" && isReady;
                         const playTooltip =
                           limit.type !== "FIVE_HOUR"
                             ? `${formatLimitTypeLabel(limit.type)} quotas reset on schedule`
-                            : blockedByHigherCap
-                              ? `Disabled while ${formatLimitTypeLabel(
-                                  blockedByHigherCap.type
-                                ).toLowerCase()} limit is cooling`
-                              : !isReady
-                                ? "5-hour window is already running"
-                                : "Start 5-hour window";
+                            : !isReady
+                              ? "5-hour window is already running"
+                              : "Start 5-hour window";
                         return (
                           <Tooltip content={playTooltip}>
                             <Button

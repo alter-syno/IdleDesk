@@ -269,8 +269,7 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
             <AnimatedIcon kind="info" className="mt-0.5 size-3.5 shrink-0 text-primary" />
             <p>
               5-hour windows start on demand when you hit a session limit. Weekly &amp; Monthly
-              quotas follow fixed reset dates—if a higher cap is cooling, 5-hour sessions remain
-              blocked until that cap resets.
+              quotas follow your configured reset dates and never restart automatically once ready.
             </p>
           </div>
 
@@ -278,16 +277,6 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
             {agent.limits.map((limit) => {
               const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
               const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-              const blockedByHigherCap =
-                isReady && limit.type === "FIVE_HOUR"
-                  ? agent.limits.find(
-                      (other) =>
-                        (other.type === "WEEKLY" || other.type === "MONTHLY") &&
-                        other.status === "COOLING" &&
-                        other.nextResetAt &&
-                        new Date(other.nextResetAt).getTime() > nowMs
-                    )
-                  : undefined;
 
               return (
                 <div key={limit.id} className="p-3.5 sm:p-4 space-y-2.5">
@@ -300,38 +289,26 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
                         <Badge className="h-5 px-2 text-[11px]">
                           {formatLimitTypeLabel(limit.type)}
                         </Badge>
-                        {blockedByHigherCap ? (
-                          <Badge variant="soon" className="h-5 px-2 text-[11px]">
-                            Not available
-                          </Badge>
-                        ) : isReady ? (
+                        {isReady ? (
                           <Badge variant="ready" className="h-5 px-2 text-[11px]">
                             Ready
                           </Badge>
                         ) : null}
                       </div>
                       <p className="text-[12px] text-muted-foreground">
-                        {blockedByHigherCap
-                          ? `Blocked by ${formatLimitTypeLabel(blockedByHigherCap.type)} limit`
-                          : isReady
-                            ? "Available now"
-                            : `Resets ${formatLocalDateTime(limit.nextResetAt, timezone)}`}
+                        {isReady
+                          ? "Available now"
+                          : `Resets ${formatLocalDateTime(limit.nextResetAt, timezone)}`}
                       </p>
                     </div>
 
                     <div className="shrink-0 text-right">
                       <span
                         className={`font-mono text-[14px] font-semibold tabular-nums ${
-                          blockedByHigherCap
-                            ? "text-soon"
-                            : isReady
-                              ? "text-ready"
-                              : "text-foreground"
+                          isReady ? "text-ready" : "text-foreground"
                         }`}
                       >
-                        {blockedByHigherCap ? (
-                          "Unavailable"
-                        ) : isReady ? (
+                        {isReady ? (
                           "Ready"
                         ) : (
                           <RollingNumber text={formatCountdown(limit.nextResetAt, nowMs)} />
@@ -345,20 +322,16 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
                       {limit.type === "FIVE_HOUR" ? (
                         <Tooltip
                           content={
-                            blockedByHigherCap
-                              ? `Unavailable while ${formatLimitTypeLabel(
-                                  blockedByHigherCap.type
-                                ).toLowerCase()} limit is cooling`
-                              : !isReady
-                                ? "5-hour window is already running"
-                                : "Start 5-hour cooldown now"
+                            !isReady
+                              ? "5-hour window is already running"
+                              : "Start 5-hour cooldown now"
                           }
                         >
                           <Button
                             type="button"
                             size="xs"
                             variant="outline"
-                            disabled={!isReady || Boolean(blockedByHigherCap)}
+                            disabled={!isReady}
                             className="h-8 px-2.5 text-[12px]"
                             onClick={() => setStartLimit(limit)}
                           >

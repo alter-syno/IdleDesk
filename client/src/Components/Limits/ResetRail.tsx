@@ -188,16 +188,6 @@ export function ResetRail({
                         const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
 
                         if (isReady) {
-                          const blockedByHigherCap =
-                            limit.type === "FIVE_HOUR"
-                              ? agent.limits.find(
-                                  (other) =>
-                                    (other.type === "WEEKLY" || other.type === "MONTHLY") &&
-                                    other.status === "COOLING" &&
-                                    other.nextResetAt &&
-                                    new Date(other.nextResetAt).getTime() > nowMs
-                                )
-                              : undefined;
                           return (
                             <div
                               key={limit.id}
@@ -205,9 +195,7 @@ export function ResetRail({
                             >
                               <div
                                 aria-hidden="true"
-                                className={`absolute top-0 bottom-0 left-0 z-10 w-0.5 ${
-                                  blockedByHigherCap ? "bg-soon" : "bg-primary"
-                                }`}
+                                className="absolute top-0 bottom-0 left-0 z-10 w-0.5 bg-primary"
                               />
                               <AnimatePresence mode="wait" initial={false}>
                                 <motion.button
@@ -221,18 +209,10 @@ export function ResetRail({
                                   className="flex h-full w-full items-center justify-between px-3 text-left text-[13px] transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   <span className="truncate font-medium text-foreground">
-                                    {blockedByHigherCap
-                                      ? `${limit.scope} · Blocked by ${formatLimitTypeLabel(
-                                          blockedByHigherCap.type
-                                        )}`
-                                      : `${limit.scope} · Ready`}
+                                    {limit.scope} · Ready
                                   </span>
-                                  <span
-                                    className={`shrink-0 font-medium ${
-                                      blockedByHigherCap ? "text-soon" : "text-ready"
-                                    }`}
-                                  >
-                                    {blockedByHigherCap ? "Not available" : "Available now"}
+                                  <span className="shrink-0 font-medium text-ready">
+                                    Available now
                                   </span>
                                 </motion.button>
                               </AnimatePresence>
@@ -313,19 +293,9 @@ export function ResetRail({
               limits.map((limit) => {
                 const resetMs = limit.nextResetAt ? new Date(limit.nextResetAt).getTime() : null;
                 const isReady = limit.status === "READY" || !resetMs || resetMs <= nowMs;
-                const blockedByHigherCap =
-                  isReady && limit.type === "FIVE_HOUR"
-                    ? agent.limits.some(
-                        (other) =>
-                          (other.type === "WEEKLY" || other.type === "MONTHLY") &&
-                          other.status === "COOLING" &&
-                          other.nextResetAt &&
-                          new Date(other.nextResetAt).getTime() > nowMs
-                      )
-                    : false;
                 const { textClass } = !isReady
                   ? getUrgencyTone(Math.min(resetMs, windowEndMs) - nowMs)
-                  : { textClass: blockedByHigherCap ? "text-soon" : "text-ready" };
+                  : { textClass: "text-ready" };
                 const marqueeText = `${limit.scope} · ${formatLimitTypeLabel(limit.type)}`;
 
                 return (
@@ -376,11 +346,7 @@ export function ResetRail({
                         </div>
                       </div>
                     </div>
-                    {blockedByHigherCap ? (
-                      <Badge variant="soon" className="h-5 shrink-0 px-1.5 text-[11px]">
-                        Not available
-                      </Badge>
-                    ) : isReady ? (
+                    {isReady ? (
                       <Badge variant="ready" className="h-5 shrink-0 px-1.5 text-[11px]">
                         Ready
                       </Badge>

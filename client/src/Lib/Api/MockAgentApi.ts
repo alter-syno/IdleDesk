@@ -476,22 +476,9 @@ function refreshLimits(userId: string, store: UserMockStore): {
             nextResetAt: null,
             dedupKey: `reset:${userId}:${agent.id}:${limit.id}:${target}`,
           });
-          if (limit.type === "FIVE_HOUR") {
-            limit.status = "READY";
-            limit.nextResetAt = null;
-            changed = true;
-          } else if (limit.type === "WEEKLY") {
-            const next = new Date(target + 7 * 24 * 60 * 60 * 1000);
-            limit.nextResetAt = next.toISOString();
-            limit.status = "COOLING";
-            changed = true;
-          } else if (limit.type === "MONTHLY") {
-            const next = new Date(target);
-            next.setUTCMonth(next.getUTCMonth() + 1);
-            limit.nextResetAt = next.toISOString();
-            limit.status = "COOLING";
-            changed = true;
-          }
+          limit.status = "READY";
+          limit.nextResetAt = null;
+          changed = true;
           continue;
         }
 

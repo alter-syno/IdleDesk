@@ -41,38 +41,19 @@ pub fn start_five_hour(
 pub fn advance_limit(
     limit: &Limit,
     now: DateTime<Utc>,
-    tz: Tz,
-    original_day: Option<u32>,
+    _tz: Tz,
+    _original_day: Option<u32>,
 ) -> Limit {
     let mut updated = limit.clone();
-    let Some(mut reset_at) = updated.next_reset_at else {
+    let Some(reset_at) = updated.next_reset_at else {
         return updated;
     };
     if reset_at > now {
         return updated;
     }
 
-    match updated.limit_type {
-        LimitType::FiveHour => {
-            updated.status = Status::Ready;
-            updated.next_reset_at = None;
-        }
-        LimitType::Weekly => {
-            while reset_at <= now {
-                reset_at = add_weekly_dst_safe(reset_at, tz);
-            }
-            updated.status = Status::Cooling;
-            updated.next_reset_at = Some(reset_at);
-        }
-        LimitType::Monthly => {
-            let anchor_day = original_day.unwrap_or_else(|| reset_at.with_timezone(&tz).day());
-            while reset_at <= now {
-                reset_at = add_monthly_clamped(reset_at, tz, anchor_day);
-            }
-            updated.status = Status::Cooling;
-            updated.next_reset_at = Some(reset_at);
-        }
-    }
+    updated.status = Status::Ready;
+    updated.next_reset_at = None;
     updated
 }
 
@@ -158,19 +139,11 @@ mod tests {
             .with_ymd_and_hms(2026, 3, 2, 9, 0, 0)
             .unwrap()
             .with_timezone(&Utc);
-        let limit = sample_limit(
-            LimitType::Weekly,
-            Anchor::Fixed,
-            Some(start),
-            Status::Cooling,
-        );
-        let now = start + Duration::seconds(1);
-        let next = advance_limit(&limit, now, tz, None);
-        let next_local = next.next_reset_at.unwrap().with_timezone(&tz);
+        let next = add_weekly_dst_safe(start, tz);
+        let next_local = next.with_timezone(&tz);
         assert_eq!(next_local.hour(), 9);
         assert_eq!(next_local.minute(), 0);
         assert_eq!(next_local.day(), 9);
-        assert_eq!(next.status, Status::Cooling);
     }
 
     #[test]
@@ -184,22 +157,28 @@ mod tests {
     }
 
     #[test]
-    fn late_server_advances_weekly_past_now() {
+    fn weekly_and_monthly_become_ready_when_time_passes() {
         let tz: Tz = "UTC".parse().unwrap();
         let initial = Utc.with_ymd_and_hms(2026, 1, 1, 12, 0, 0).unwrap();
-        let limit = sample_limit(
+        let weekly = sample_limit(
             LimitType::Weekly,
             Anchor::Fixed,
             Some(initial),
             Status::Cooling,
         );
-        let now = initial + Days::new(16);
-        let next = advance_limit(&limit, now, tz, None);
-        assert!(next.next_reset_at.unwrap() > now);
-        assert_eq!(
-            next.next_reset_at.unwrap(),
-            Utc.with_ymd_and_hms(2026, 1, 22, 12, 0, 0).unwrap()
+        let monthly = sample_limit(
+            LimitType::Monthly,
+            Anchor::Fixed,
+            Some(initial),
+            Status::Cooling,
         );
+        let now = initial + Duration::seconds(1);
+        let next_weekly = advance_limit(&weekly, now, tz, None);
+        assert_eq!(next_weekly.status, Status::Ready);
+        assert!(next_weekly.next_reset_at.is_none());
+        let next_monthly = advance_limit(&monthly, now, tz, None);
+        assert_eq!(next_monthly.status, Status::Ready);
+        assert!(next_monthly.next_reset_at.is_none());
     }
 
     #[test]

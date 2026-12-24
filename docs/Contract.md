@@ -50,8 +50,8 @@ Limit state machine:
 | --- | --- |
 | Start FIVE_HOUR | nextResetAt = startedAt + windowMinutes, status COOLING |
 | FIVE_HOUR time passes | status READY, nextResetAt = null. Never repeats by itself |
-| WEEKLY time passes | add 7 days at the same local clock time (DST safe), stays COOLING |
-| MONTHLY time passes | add 1 calendar month, clamp to last day, keep the original day |
+| WEEKLY time passes | status READY, nextResetAt = null. Never repeats by itself |
+| MONTHLY time passes | status READY, nextResetAt = null. Never repeats by itself |
 | User edits time | the user's value wins over preset defaults |
 
 Purchase date is information only. It never sets a weekly reset.
