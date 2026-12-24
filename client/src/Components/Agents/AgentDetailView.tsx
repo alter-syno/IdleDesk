@@ -402,13 +402,15 @@ export function AgentDetailView({ agentId }: { agentId: string }) {
             open={Boolean(startLimit)}
             title="Start 5-hour window?"
             description={
-              startLimit ? `Start the ${startLimit.scope} window for ${agent.name} now?` : ""
+              startLimit
+                ? `Start the ${startLimit.scope} window for ${agent.name} now? This countdown cannot be undone once started.`
+                : ""
             }
-            confirmLabel="Start window"
+            confirmLabel="Yes, start window"
             loading={busy}
             onConfirm={handleStartConfirm}
             onOpenChange={(open) => {
-              if (!open) setStartLimit(null);
+              if (!open && !busy) setStartLimit(null);
             }}
           />
 

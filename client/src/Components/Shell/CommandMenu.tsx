@@ -6,9 +6,10 @@ import { useTheme } from "next-themes";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AnimatedIcon, type AnimatedIconKind } from "@/Components/Motion/AnimatedIcon";
+import { ConfirmDialog } from "@/Components/Dialogs/ConfirmDialog";
 import { Input } from "@/Components/Ui/Input";
 import { apiFetch } from "@/Lib/Api/BrowserFetch";
-import type { Agent, Widget } from "@/Types/Contract";
+import type { Agent, Limit, Widget } from "@/Types/Contract";
 
 interface CommandItem {
   id: string;
@@ -30,6 +31,33 @@ export function CommandMenu({
   const { resolvedTheme, setTheme } = useTheme();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [pendingStart, setPendingStart] = useState<{ agent: Agent; limit: Limit } | null>(null);
+  const [startingLimit, setStartingLimit] = useState(false);
+
+  async function handleConfirmStart() {
+    if (!pendingStart || startingLimit) return;
+    setStartingLimit(true);
+    try {
+      const startRes = await apiFetch(
+        `/api/agents/${encodeURIComponent(pendingStart.agent.id)}/limits/${encodeURIComponent(
+          pendingStart.limit.id
+        )}/start`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }
+      );
+      if (!startRes.ok) throw new Error("Could not start window");
+      toast.success(`Started ${pendingStart.agent.name} (${pendingStart.limit.scope})`);
+      setPendingStart(null);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to mark limit hit");
+    } finally {
+      setStartingLimit(false);
+    }
+  }
 
   function closeMenu() {
     setQuery("");
@@ -83,19 +111,7 @@ export function CommandMenu({
                 (l) => l.type === "FIVE_HOUR" && (l.status === "READY" || !l.nextResetAt)
               );
               if (readyFiveHour) {
-                const startRes = await apiFetch(
-                  `/api/agents/${encodeURIComponent(agent.id)}/limits/${encodeURIComponent(
-                    readyFiveHour.id
-                  )}/start`,
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({}),
-                  }
-                );
-                if (!startRes.ok) throw new Error("Could not start window");
-                toast.success(`Started ${agent.name} (${readyFiveHour.scope})`);
-                router.refresh();
+                setPendingStart({ agent, limit: readyFiveHour });
                 return;
               }
             }
@@ -184,103 +200,121 @@ export function CommandMenu({
   }
 
   return (
-    <AnimatePresence>
-      {open ? (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Command menu"
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            onClick={closeMenu}
-            className="fixed inset-0 bg-black/50"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: -6 }}
-            transition={{ duration: 0.16 }}
-            className="relative z-10 w-full max-w-lg overflow-hidden rounded-[20px] border border-border bg-card shadow-lg"
+    <>
+      <AnimatePresence>
+        {open ? (
+          <div
+            className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command menu"
           >
-            <div className="flex items-center border-b border-border px-3">
-              <AnimatedIcon
-                kind="search"
-                active={open}
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-              <Input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActiveIndex(0);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setActiveIndex((prev) =>
-                      filtered.length === 0 ? 0 : (prev + 1) % filtered.length
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              onClick={closeMenu}
+              className="fixed inset-0 bg-black/50"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.98, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className="relative z-10 w-full max-w-lg overflow-hidden rounded-[20px] border border-border bg-card shadow-lg"
+            >
+              <div className="flex items-center border-b border-border px-3">
+                <AnimatedIcon
+                  kind="search"
+                  active={open}
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+                <Input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveIndex(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setActiveIndex((prev) =>
+                        filtered.length === 0 ? 0 : (prev + 1) % filtered.length
+                      );
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setActiveIndex((prev) =>
+                        filtered.length === 0 ? 0 : (prev - 1 + filtered.length) % filtered.length
+                      );
+                    } else if (e.key === "Enter") {
+                      e.preventDefault();
+                      runItem(filtered[activeIndex]);
+                    }
+                  }}
+                  placeholder="Type a command or page..."
+                  autoFocus
+                  className="border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
+                />
+              </div>
+              <div className="max-h-72 overflow-y-auto p-1.5">
+                {filtered.length === 0 ? (
+                  <p className="px-3 py-6 text-center text-[14px] text-muted-foreground">
+                    No matching commands.
+                  </p>
+                ) : (
+                  filtered.map((item, idx) => {
+                    const active = idx === activeIndex;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseEnter={() => setActiveIndex(idx)}
+                        onClick={() => runItem(item)}
+                        className={`flex w-full items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-left text-[14px] transition-colors ${
+                          active
+                            ? "bg-accent text-accent-foreground"
+                            : "text-foreground hover:bg-secondary"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <AnimatedIcon
+                            kind={item.icon}
+                            active={active}
+                            className="size-4 shrink-0 text-muted-foreground"
+                          />
+                          <span>{item.label}</span>
+                        </span>
+                        {item.hint ? (
+                          <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[13px] text-muted-foreground">
+                            {item.hint}
+                          </kbd>
+                        ) : null}
+                      </button>
                     );
-                  } else if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setActiveIndex((prev) =>
-                      filtered.length === 0 ? 0 : (prev - 1 + filtered.length) % filtered.length
-                    );
-                  } else if (e.key === "Enter") {
-                    e.preventDefault();
-                    runItem(filtered[activeIndex]);
-                  }
-                }}
-                placeholder="Type a command or page..."
-                autoFocus
-                className="border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
-              />
-            </div>
-            <div className="max-h-72 overflow-y-auto p-1.5">
-              {filtered.length === 0 ? (
-                <p className="px-3 py-6 text-center text-[14px] text-muted-foreground">
-                  No matching commands.
-                </p>
-              ) : (
-                filtered.map((item, idx) => {
-                  const active = idx === activeIndex;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      onClick={() => runItem(item)}
-                      className={`flex w-full items-center justify-between gap-2.5 rounded-[12px] px-3 py-2 text-left text-[14px] transition-colors ${
-                        active
-                          ? "bg-accent text-accent-foreground"
-                          : "text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <AnimatedIcon
-                          kind={item.icon}
-                          active={active}
-                          className="size-4 shrink-0 text-muted-foreground"
-                        />
-                        <span>{item.label}</span>
-                      </span>
-                      {item.hint ? (
-                        <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 text-[13px] text-muted-foreground">
-                          {item.hint}
-                        </kbd>
-                      ) : null}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </motion.div>
-        </div>
-      ) : null}
-    </AnimatePresence>
+                  })
+                )}
+              </div>
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
+
+      <ConfirmDialog
+        open={Boolean(pendingStart)}
+        title="Start 5-hour window?"
+        description={
+          pendingStart
+            ? `Start the ${pendingStart.limit.scope} cooldown timer for ${pendingStart.agent.name} now? This countdown cannot be undone once started.`
+            : ""
+        }
+        confirmLabel="Yes, start window"
+        loading={startingLimit}
+        onConfirm={handleConfirmStart}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !startingLimit) setPendingStart(null);
+        }}
+      />
+    </>
   );
 }

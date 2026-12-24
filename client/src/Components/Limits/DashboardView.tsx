@@ -1346,14 +1346,14 @@ export function DashboardView() {
         title="Start 5-hour window?"
         description={
           startTarget
-            ? `Start the ${startTarget.limit.scope} cooldown timer for ${startTarget.agent.name} now?`
+            ? `Start the ${startTarget.limit.scope} cooldown timer for ${startTarget.agent.name} now? This countdown cannot be undone once started.`
             : ""
         }
-        confirmLabel="Start window"
+        confirmLabel="Yes, start window"
         loading={starting}
         onConfirm={handleStartConfirm}
         onOpenChange={(open) => {
-          if (!open) setStartTarget(null);
+          if (!open && !starting) setStartTarget(null);
         }}
       />
 
@@ -1423,7 +1423,7 @@ export function DashboardView() {
           fixedHitTarget
             ? `Confirm updating the ${formatLimitTypeLabel(
                 fixedHitTarget.limit.type
-              ).toLowerCase()} reset time for ${fixedHitTarget.agent.name}?`
+              ).toLowerCase()} reset time for ${fixedHitTarget.agent.name}? This countdown cannot be undone.`
             : ""
         }
         confirmLabel="Yes, update"
